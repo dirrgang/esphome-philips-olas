@@ -77,6 +77,24 @@ class CodecTests(unittest.TestCase):
         self.assertEqual(rf.decode_timings(wave[:-1], ID, XOR), [])
         self.assertEqual(rf.decode_timings([], ID, XOR), [])
 
+    def test_last_frame_of_batch_ends_with_idle_gap(self):
+        raw = rf.encode_frame(ID, 0x40, 1, XOR)
+        wave = rf.encode_timings(raw)
+        frame = rf.decode_frame(raw, ID, XOR)
+        # ESPHome ends an untruncated batch with the final mark and an idle -10000.
+        for copies in range(1, 5):
+            batch = wave * copies
+            batch[-1] = -10000
+            self.assertEqual(rf.decode_timings(batch, ID, XOR), [frame] * copies)
+        # The relaxed bound applies only to the final space, not to earlier bits.
+        broken = wave.copy()
+        broken[-3] = -10000
+        self.assertEqual(rf.decode_timings(broken, ID, XOR), [])
+        # A final mark outside the zero window is still rejected.
+        bad_mark = wave.copy()
+        bad_mark[-2], bad_mark[-1] = 500, -10000
+        self.assertEqual(rf.decode_timings(bad_mark, ID, XOR), [])
+
     def test_timing_windows_and_signed_format(self):
         wave = rf.validated_tx_timings(ID, 3, XOR)
         self.assertTrue(all((v > 0) == (i % 2 == 0) for i, v in enumerate(wave)))
