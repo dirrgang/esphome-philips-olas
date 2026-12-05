@@ -96,8 +96,11 @@ def decode_timings(timings, expected_id, check_xor):
         raw = 0
         for pos in range(start + 2, start + 84, 2):
             mark, space = timings[pos:pos + 2]
+            # The final space of the last frame in a receiver batch is the idle gap
+            # (ESPHome reports it as -10000), so only bound it from below.
+            last = pos == start + 82
             one = 600 <= mark <= 850 and -450 <= space <= -250
-            zero = 250 <= mark <= 450 and -900 <= space <= -600
+            zero = 250 <= mark <= 450 and space <= -600 and (last or space >= -900)
             if not (one or zero):
                 break
             raw = (raw << 1) | int(one)
