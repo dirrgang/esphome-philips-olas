@@ -206,14 +206,50 @@ on every hardware/driver failure.
 
 ## Receive batching and duplicate suppression
 
-The current native gateway processes the first valid Olas frame in an RMT
-raw batch and suppresses an **exact** repeated frame for roughly 400 ms.
-That is a heuristic for multiple copies of one physical press, not a
-reliable boundary for rapid presses or held buttons. The receive-only
-multi-device scanner in
-[PR #21](https://github.com/dirrgang/esphome-philips-olas/pull/21)
-is not deployed; [ADR 0001](decisions/0001-esphome-owned-multi-device-olas.md)
-covers its selective reuse.
+Both gateways use ESPHome 2026.10.1 `remote_receiver` on the ESP32-S2 RMT with
+the defaults `idle: 10ms`, `filter: 50us`, `rmt_symbols: 192` and
+`receive_symbols: 192`. One RMT symbol is one mark/space pair, so one Olas
+frame is 42 symbols (sync plus 41 bits) and 84 timings.
+
+- **A batch ends only after 10 ms without an edge.** Olas copies follow each
+  other back to back (the longest gap is the 7.4 ms sync mark), so all copies of
+  one press arrive as one batch.
+- **The S2 truncates a batch at 192 symbols.** It has no RX ping-pong mode and no
+  RMT DMA, so `rmt_symbols` is the hardware limit for one batch: 4 complete frames
+  plus 24 symbols of a fifth. Everything after that is discarded until the next
+  10 ms idle period (ESP-IDF 5.5 `rmt_rx.c`, "hw buffer too small"). The RX
+  channel already uses 3 of the S2's 4 memory blocks; the transmitter's default
+  64 symbols use the fourth, so a larger RX limit is not available without DMA.
+  A truncated batch has exactly 385 timings, which matches the remote captures
+  with 385 timings and four valid copies recorded in
+  [#24](https://github.com/dirrgang/esphome-philips-olas/issues/24).
+- **The receiver ends a batch with an idle marker.** In an untruncated batch the
+  last frame's final space is the idle period itself, and `decode_rmt_()` ends
+  the data with that frame's last mark followed by `-10000`. The decoder accepts
+  any space of at least 600 µs after the final bit, which is always zero, so the
+  last copy and a lone copy decode as well.
+- **Memory:** the receive ring holds 4 slots of 192 symbols (about 3.1 KB), and
+  the decoded timings of one batch take at most 385 × 4 bytes.
+
+The multi-device component (`components/olas/`) decodes every valid frame at any
+offset in a batch, routes it by address and rejects noise, wrong checks,
+unknown IDs and partial tails. The single-device gateway uses only the first
+valid frame of a batch. Both suppress an **exact** repeated frame for roughly
+400 ms per device. That is a heuristic for multiple copies of one physical press,
+not a reliable boundary for rapid presses or held buttons.
+
+Consequences that host tests cannot settle:
+
+- A held button produces one continuous burst. The gateway sees its first 4
+  frames and nothing more until the remote stops for 10 ms, so held-key activity
+  cannot be inferred from received frames
+  ([#9](https://github.com/dirrgang/esphome-philips-olas/issues/9)).
+- If a second press follows the first press's burst with less than 10 ms of
+  silence and the first burst already filled 192 symbols, the second press is
+  discarded. Whether the original remote ever leaves such short gaps is not
+  measured; this is a candidate for the gateway seeing only ON in
+  [#7](https://github.com/dirrgang/esphome-philips-olas/issues/7), not an
+  explanation of the fan's own behavior there.
 
 The original remote's rapid ON → OFF failure cannot be explained by gateway
 deduplication alone because the fan itself remained ON. The observed

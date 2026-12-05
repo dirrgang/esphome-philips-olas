@@ -25,6 +25,8 @@
   documented upstream; received batches captured ~4 complete frames).
   Do not infer the behavior of a **held** key from one decoded command: RMT
   batching and the 400 ms exact-frame deduplication heuristic can hide activity.
+  "~4 complete frames" is the gateway's receive limit, not a property of the
+  remote ([receive batching](architecture.md#receive-batching-and-duplicate-suppression)).
   Held brightness and white-tone buttons still require separate raw RF captures
   ([#9](https://github.com/dirrgang/esphome-philips-olas/issues/9)).
 

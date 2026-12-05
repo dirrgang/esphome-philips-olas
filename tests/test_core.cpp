@@ -164,6 +164,71 @@ static void test_duplicate_filter() {
   assert(feed(gateway, batch({b_frame}), 400) == 1);
 }
 
+// What ESPHome 2026.10.1 remote_receiver (RMT, ESP32-S2) hands to listeners for
+// one burst of back-to-back frames: an RX ends after `idle` (10 ms) without an
+// edge. The trailing space of the last frame is that idle period, so the driver
+// ends the data with its last mark and decode_rmt_() appends -idle. On the S2 a
+// burst longer than rmt_symbols (192 symbols = 384 pulses) is truncated by the
+// hardware; decode_rmt_() then ends on the last stored space and appends +idle.
+static std::vector<int32_t> receiver_batch(uint64_t frame, int copies) {
+  constexpr size_t RMT_PULSES = 192 * 2;
+  constexpr int32_t IDLE_US = 10000;
+  std::vector<int32_t> data;
+  for (int i = 0; i < copies; ++i)
+    append(data, frame);
+  if (data.size() > RMT_PULSES) {
+    data.resize(RMT_PULSES);
+    data.push_back(IDLE_US);
+  } else {
+    data.back() = -IDLE_US;
+  }
+  return data;
+}
+
+static size_t count_candidates(const std::vector<int32_t> &data) {
+  size_t cursor = 0, found = 0;
+  olas::Frame candidate;
+  while (olas::next_raw_candidate(data.data(), data.size(), cursor, candidate))
+    ++found;
+  return found;
+}
+
+static void test_receiver_shaped_batches() {
+  const auto a_off = olas::encode_frame(A, 0x10 | 1, AX);
+
+  // The last frame of a burst ends in the receiver's idle marker, not in a
+  // ~730 us space. It is complete and must decode, including a lone copy.
+  for (int copies = 1; copies <= 4; ++copies)
+    assert(count_candidates(receiver_batch(a_off, copies)) == size_t(copies));
+
+  // Five or more copies exceed the S2 receive memory: 385 pulses, four complete
+  // frames and a partial fifth that must be rejected without reading past the end.
+  for (int copies = 5; copies <= 8; ++copies) {
+    const auto batch = receiver_batch(a_off, copies);
+    assert(batch.size() == 385);
+    assert(count_candidates(batch) == 4);
+  }
+
+  // A lone copy is routed like any other frame.
+  olas::GatewayCore gateway;
+  olas::Device a(A, AX);
+  assert(gateway.add_device(&a));
+  const auto single = receiver_batch(a_off, 1);
+  size_t routed = 0;
+  assert(gateway.receive_raw(single.data(), single.size(), 0,
+                             [&](olas::Device &, const olas::Frame &) { ++routed; }) == 1);
+  assert(routed == 1);
+
+  // The relaxed final space does not admit a one in the tail position.
+  auto bad_tail = receiver_batch(a_off | 1u, 1);
+  bad_tail[bad_tail.size() - 2] = 730;
+  assert(count_candidates(bad_tail) == 0);
+  // Nor a final mark that is not a valid zero.
+  auto bad_mark = receiver_batch(a_off, 1);
+  bad_mark[bad_mark.size() - 2] = 550;
+  assert(count_candidates(bad_mark) == 0);
+}
+
 static void test_batch_parsing() {
   olas::GatewayCore gateway;
   olas::Device a(A, AX), b(B, BX);
@@ -335,6 +400,7 @@ int main() {
   test_receive_routing_and_isolation();
   test_duplicate_filter();
   test_batch_parsing();
+  test_receiver_shaped_batches();
   test_no_echo_while_publishing();
   test_estimates();
   std::cout << "Olas multi-device core tests passed\n";

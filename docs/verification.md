@@ -292,8 +292,9 @@ bits and release behavior. ESPHome `on_raw` reports positive intervals as
 carrier ON and negative intervals as OFF. A simplified
 `7346,-1093,709,-340,337,-736,...` means sync, bit `1`, bit `0` under the
 [documented bit timing](protocol.md#physical-coding).
-The current first-frame-per-RMT-batch processing and 400 ms duplicate window
-may hide held RF activity. Only repeatable raw captures can establish a rule.
+The 192-symbol RMT batch limit, the single-device gateway's first-frame
+processing and the 400 ms duplicate window may hide held RF activity
+([receive batching](architecture.md#receive-batching-and-duplicate-suppression)). Only repeatable raw captures can establish a rule.
 
 ## Handling a validation failure
 

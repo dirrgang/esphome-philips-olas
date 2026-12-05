@@ -107,8 +107,12 @@ inline bool next_raw_candidate(const int32_t *timings, size_t size, size_t &curs
     for (int bit = 0; bit < BITS_PER_FRAME; ++bit) {
       const auto mark = timings[start + 2 + static_cast<size_t>(bit) * 2];
       const auto space = timings[start + 3 + static_cast<size_t>(bit) * 2];
+      // The final bit is always zero and its space runs into the next sync or, for the
+      // last frame of a burst, into the receiver's idle marker (-idle, e.g. -10000).
+      // Its mark still has to be a valid zero; only the upper space bound is waived.
+      const bool last = bit == BITS_PER_FRAME - 1;
       const bool one = mark >= 600 && mark <= 850 && space >= -450 && space <= -250;
-      const bool zero = mark >= 250 && mark <= 450 && space >= -900 && space <= -600;
+      const bool zero = mark >= 250 && mark <= 450 && space <= -600 && (last || space >= -900);
       if (!one && !zero) {
         valid = false;
         break;
