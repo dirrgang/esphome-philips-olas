@@ -81,15 +81,13 @@ reception and independent physical effect are different evidence levels. See
 [verification](verification.md) for reproducible tests.
 
 - **Fan power/speed:** deliberate HA OFF retains the last nonzero speed.
-  When the ESP gateway was unplugged while the physical fan kept running, its
-  restarted HA entity showed OFF. This is a proven **estimate divergence**,
-  not an observed physical OFF or a boot-time RF transmission. Cached ON
-  restoration is also unreliable if the remote acts while the gateway is
-  offline. Startup/restore RF requests are guarded in software, but an
-  independent boot-time RF measurement has not been supplied. Reconciliation
-  policy is open in [#14](https://github.com/dirrgang/esphome-philips-olas/issues/14).
-- **Light:** binary power starts as an assumed OFF UI state; the white
-  preset starts unknown. A preset does not automatically set power. Missing
+  After a restart the last estimate is restored optimistically (see below),
+  so it is stale if the remote acted while the gateway was offline.
+  Startup/restore RF requests are guarded in software, but an independent
+  boot-time RF measurement has not been supplied. Remaining restart and
+  recovery checks are in [#14](https://github.com/dirrgang/esphome-philips-olas/issues/14).
+- **Light:** binary power and the white preset are restored like the fan
+  (see below). A preset does not automatically set power. Missing
   RF frames or reconnects may invalidate both estimates. Absolute brightness
   and continuous Kelvin values are not exposed.
 - **Direction:** `0x50` is a stateless toggle, not a measured forward/reverse
@@ -114,9 +112,8 @@ accepted sender request; `received` records validated, deduplicated RF.
 Neither confirms delivery, a mode state or physical effect. Events are
 guarded against echo, blocked sends emit no requested event, and events
 missed during HA disconnection are not replayed. Buttons carry no persistent
-action state. Actual HA event rendering in the final
-[PR #32](https://github.com/dirrgang/esphome-philips-olas/pull/32)
-firmware remains unverified.
+action state. Actual HA event rendering on the multi-device component remains unverified
+([#11](https://github.com/dirrgang/esphome-philips-olas/issues/11)–[#13](https://github.com/dirrgang/esphome-philips-olas/issues/13)).
 
 The gateway addressed two physical fans from one radio in owner-observed use; its
 scope and the functions not yet exercised are recorded in
@@ -215,8 +212,9 @@ tests, with a single coordinated owner for proxy submissions. Overlapping
 independent clients to the same proxy entity are blocked by unreliable completion
 ownership; execution evidence is in
 [#24](https://github.com/dirrgang/esphome-philips-olas/issues/24).
-An elapsed delay alone is not a completion guarantee. Keep production mixed-client
-use gated on #24. A fix must either preserve the previous reply until its own
+An elapsed delay alone is not a completion guarantee. [ADR 0001](decisions/0001-esphome-owned-multi-device-olas.md#decision)
+therefore allows one coordinated proxy client per gateway; concurrent independent
+clients are unsupported and an ADR revisit trigger. A fix would have to either preserve the previous reply until its own
 completion and serialize new admission, or refuse the new request before it
 transmits while retaining the previous reply. Merely queuing native Olas sends
 cannot fix the proxy's reply ownership. There is no guarantee of radio recovery
@@ -224,7 +222,7 @@ on every hardware/driver failure.
 
 ## Receive batching and duplicate suppression
 
-Both gateways use ESPHome 2026.10.1 `remote_receiver` on the ESP32-S2 RMT with
+The gateway uses ESPHome 2026.10.1 `remote_receiver` on the ESP32-S2 RMT with
 the defaults `idle: 10ms`, `filter: 50us`, `rmt_symbols: 192` and
 `receive_symbols: 192`. One RMT symbol is one mark/space pair, so one Olas
 frame is 42 symbols (sync plus 41 bits) and 84 timings.
