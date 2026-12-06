@@ -103,6 +103,16 @@ package, then validate two isolated profiles with different synthetic data.
 They also verify target selection and that a failed build prevents installation.
 They never contact hardware. Never flash the synthetic build fixture.
 
+### Remote source check
+
+The [checkout-free profile](../README.md#use-without-a-checkout) fetches the
+gateway package and the component from GitHub. To check a pushed ref, place a
+synthetic profile **outside the repository** with dummy secrets and synthetic
+addresses, set both `@<ref>` values to that ref, then run `esphome config` and
+`esphome compile` on it. Success shows that the published files resolve, validate
+and build at that ref, nothing about radio behavior. Pin a tag or commit for
+installations; a branch ref changes underneath the profile.
+
 ## Multi-device component checks — #16
 
 `mise run test` also runs the host tests of the multi-device core.

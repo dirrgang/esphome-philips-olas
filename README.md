@@ -204,7 +204,9 @@ substitutions:
   # node names and !secret credentials as in the local template
 ```
 
-The `olas:` block stays the same.
+The `olas:` block stays the same. This is also how the ESPHome Device Builder in
+Home Assistant can build and update the gateway: its configuration directory holds
+the profile YAML and its `secrets.yaml`, and changing `<ref>` selects the update.
 
 ## Documentation
 
