@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest an improvement to the component, packages or documentation.
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem or use case
+      description: What do you want to do that is not possible or awkward today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposal
+      description: How it could work. Olas fans send no feedback, so describe what the fan actually does, not what Home Assistant should assume.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: Observed fan or remote behavior that supports it, without real RF IDs.
