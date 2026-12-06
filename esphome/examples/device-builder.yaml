@@ -1,0 +1,66 @@
+# Philips Olas fans with the ESPHome Device Builder in Home Assistant.
+#
+# Start from the configuration the Device Builder created for your board (esphome,
+# esp32, logger, api, ota, wifi) and add the three blocks marked OLAS below.
+# Replace <ref> with a release tag of this repository, for example v1.0.0, and
+# change it to update. A board other than the tested ESP32-S2 Mini should work
+# when it has a CC1101 on SPI, but is physically untested.
+
+esphome:
+  name: olas-gateway
+  friendly_name: Olas Gateway
+
+esp32:
+  variant: esp32s2
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: !secret olas_gateway_api_key
+
+ota:
+  - platform: esphome
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+# OLAS 1: the component.
+external_components:
+  - source: github://dirrgang/esphome-philips-olas@<ref>
+    components: [olas]
+
+# OLAS 2: the CC1101 radio and the recommended behavior.
+packages:
+  olas:
+    url: https://github.com/dirrgang/esphome-philips-olas
+    ref: <ref>
+    files:
+      - esphome/packages/olas-cc1101.yaml
+      - esphome/packages/olas-recommended.yaml
+      # Optional generic RF proxy for Home Assistant:
+      # - esphome/packages/olas-rf-proxy.yaml
+
+# Different wiring than docs/hardware.md? Override only the pins that differ:
+# substitutions:
+#   olas_spi_clk_pin: GPIO7
+#   olas_spi_mosi_pin: GPIO11
+#   olas_spi_miso_pin: GPIO9
+#   olas_cc1101_cs_pin: GPIO12
+#   olas_tx_pin: GPIO5   # CC1101 GDO0
+#   olas_rx_pin: GPIO3   # CC1101 GDO2
+
+# OLAS 3: your fans. Start with an empty list, install, press "Learn RF (60 s)" and
+# learn each remote (README, "Learn a remote"). Then add one entry per fan.
+olas:
+  receiver_id: rf_rx
+  transmitter_id: olas_tx
+  # language: de   # German entity names; English is the default.
+  devices: []
+  #  - id: living_room
+  #    name: Living Room Fan
+  #    address: !secret olas_living_room_address
+  #    check_xor: !secret olas_living_room_check_xor

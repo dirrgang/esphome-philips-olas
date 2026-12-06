@@ -12,6 +12,32 @@ FIXTURE = (
     .read_text()
     .replace("../../components", str(ROOT / "components"))
 )
+REMOTE_COMPONENT = "github://dirrgang/esphome-philips-olas@<ref>"
+REMOTE_PACKAGES = """packages:
+  olas:
+    url: https://github.com/dirrgang/esphome-philips-olas
+    ref: <ref>
+    files:
+      - esphome/packages/olas-cc1101.yaml
+      - esphome/packages/olas-recommended.yaml
+"""
+SECRETS = (
+    "wifi_ssid: synthetic-network\nwifi_password: synthetic-password\n"
+    "olas_gateway_api_key: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\n"
+)
+
+
+def device_builder_example():
+    """The published example with its GitHub sources replaced by this checkout."""
+    text = (ROOT / "esphome/examples/device-builder.yaml").read_text()
+    assert text.count(REMOTE_COMPONENT) == 1 and text.count(REMOTE_PACKAGES) == 1
+    packages = ROOT / "esphome/packages"
+    return text.replace(REMOTE_COMPONENT, str(ROOT / "components")).replace(
+        REMOTE_PACKAGES,
+        "packages:\n"
+        f"  radio: !include {packages / 'olas-cc1101.yaml'}\n"
+        f"  recommended: !include {packages / 'olas-recommended.yaml'}\n",
+    )
 
 
 class SourceConsistencyTests(unittest.TestCase):
@@ -26,11 +52,12 @@ class SourceConsistencyTests(unittest.TestCase):
         self.assertEqual(sorted(declared), sorted(used))
 
 
-class ComponentConfigTests(unittest.TestCase):
+class EsphomeConfigCase(unittest.TestCase):
     def validate(self, content, expected_error=None):
         with tempfile.TemporaryDirectory(prefix="olas-config-") as tmp:
             path = Path(tmp) / "test.yaml"
             path.write_text(content)
+            (Path(tmp) / "secrets.yaml").write_text(SECRETS)
             result = subprocess.run(
                 ["esphome", "config", str(path)],
                 capture_output=True,
@@ -46,6 +73,8 @@ class ComponentConfigTests(unittest.TestCase):
             self.assertIn(expected_error, output)
         return output
 
+
+class ComponentConfigTests(EsphomeConfigCase):
     def test_two_devices(self):
         self.validate(FIXTURE)
 
@@ -97,19 +126,19 @@ class ComponentConfigTests(unittest.TestCase):
             )
         )
 
-    def test_german_default_names(self):
-        # The default keeps the entity names, and so the identity, of installed gateways.
+    def test_english_default_names(self):
         output = self.validate(FIXTURE)
-        for name in ["Fan A Licht", "Fan B Drehrichtung wechseln", "RF lernen (60 s)"]:
-            self.assertIn(name, output)
-
-    def test_english_names(self):
-        output = self.validate(
-            FIXTURE.replace("  devices:\n", "  language: en\n  devices:\n")
-        )
         for name in ["Fan A Light", "Fan B Toggle direction", "Learn RF (60 s)"]:
             self.assertIn(name, output)
         self.assertNotIn("Licht", output)
+
+    def test_german_names(self):
+        # Keeps the entity names, and so the identity, of the original installation.
+        output = self.validate(
+            FIXTURE.replace("  devices:\n", "  language: de\n  devices:\n")
+        )
+        for name in ["Fan A Licht", "Fan B Drehrichtung wechseln", "RF lernen (60 s)"]:
+            self.assertIn(name, output)
 
     def test_unknown_language(self):
         self.validate(
@@ -134,6 +163,42 @@ class ComponentConfigTests(unittest.TestCase):
                     FIXTURE.replace(f"{field}: {original}", f"{field}: olas_a"),
                     "olas_a",
                 )
+
+
+
+class DeviceBuilderExampleTests(EsphomeConfigCase):
+    """The published Device Builder example, built from this checkout's files."""
+
+    def test_example_as_published(self):
+        output = self.validate(device_builder_example())
+        for expected in ["id: rf_rx", "id: olas_tx", "reboot_timeout: 0s", "Learn RF (60 s)"]:
+            self.assertIn(expected, output)
+
+    def test_other_board_and_wiring(self):
+        # Configuration only: another ESP32 with different pins validates. Physically
+        # untested; the CI build covers the reference board.
+        example = device_builder_example().replace("variant: esp32s2", "variant: esp32")
+        pins = {
+            "olas_spi_clk_pin": "GPIO18",
+            "olas_spi_mosi_pin": "GPIO23",
+            "olas_spi_miso_pin": "GPIO19",
+            "olas_cc1101_cs_pin": "GPIO5",
+            "olas_tx_pin": "GPIO4",
+            "olas_rx_pin": "GPIO16",
+        }
+        override = "substitutions:\n" + "".join(f"  {k}: {v}\n" for k, v in pins.items())
+        output = self.validate(example + override)
+        self.assertIn("variant: ESP32\n", output)
+        for pin in ["number: 18", "number: 23", "number: 4", "number: 16"]:
+            self.assertIn(pin, output)
+
+    def test_fan_from_example_comment(self):
+        example = device_builder_example().replace(
+            "  devices: []\n",
+            "  devices:\n    - id: test_fan\n      name: Fan\n"
+            "      address: 0x123456\n      check_xor: 0xA7\n",
+        )
+        self.assertIn("Fan Light", self.validate(example))
 
 
 if __name__ == "__main__":

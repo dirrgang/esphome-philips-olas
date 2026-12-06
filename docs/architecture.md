@@ -9,8 +9,21 @@ Home Assistant         ──API──────▶ ESP32-S2 ──RMT/SPI─�
 
 One gateway serves one or more logical Olas devices on one CC1101
 ([ADR 0001](decisions/0001-esphome-owned-multi-device-olas.md)). The external
-component `components/olas/` implements it, and `esphome/olas-multi-gateway.yaml`
-is its gateway package.
+component `components/olas/` implements it. It needs one `remote_receiver` and one
+`remote_transmitter` and is otherwise independent of board and radio. The YAML is
+split into layers that a configuration combines:
+
+| File | Content | Use |
+|---|---|---|
+| `esphome/packages/olas-cc1101.yaml` | SPI, CC1101, receiver and transmitter with the ids `rf_rx`/`olas_tx`, TX/RX mode switching; pins as substitutions | any board with a CC1101 |
+| `esphome/packages/olas-recommended.yaml` | `api.reboot_timeout: 0s`, 10 s flash write interval | optional |
+| `esphome/packages/olas-rf-proxy.yaml` | generic RF proxy entities | optional |
+| `esphome/olas-multi-gateway.yaml` | reference gateway: ESP32-S2 Mini, Wi-Fi/API/OTA, the three packages | owner's hardware, CI build |
+| `esphome/examples/device-builder.yaml` | Device Builder configuration using the packages from GitHub | other installations |
+
+The radio package keeps the receiver's `idle`/`filter` values because they decide
+how frames are batched (see [receive batching](#receive-batching-and-duplicate-suppression)).
+The component itself requires ESPHome 2026.10.1 or newer.
 
 - `olas_protocol.h` is the pure codec: framing, ID, check and sequence.
   `olas_core.h` holds the framework-free per-device logic (sequence, duplicate
@@ -38,9 +51,9 @@ is its gateway package.
   pairings or TX triggers.
 - Per-installation overlays and artifacts live under ignored `esphome/local/`;
   public code and synthetic host fixtures are independent of those files.
-- Each profile resolves its own secrets, passes substitutions to the same
-  shared gateway package and defines its devices in the `olas:` block. The
-  package never performs a `!secret` lookup.
+- Each profile resolves its own secrets, passes substitutions to the shared
+  packages and defines its devices in the `olas:` block. No package performs a
+  `!secret` lookup.
   Profile-local target files select IP/OTA or serial deployment independently
   of the firmware configuration. Builds are isolated inside each profile.
 
@@ -122,8 +135,8 @@ on the same terms, because a restarted counter may repeat the fan's last sequenc
 [#14](https://github.com/dirrgang/esphome-philips-olas/issues/14).
 
 Entity names derive from each device's name. The component's `language` option
-selects German (default) or English suffixes, learning-button names and white-preset
-labels. The preset is stored by index, so a label change keeps the restored preset;
+selects English (default) or German suffixes, learning-button names and
+white-preset labels. Set `language: de` on an installation created with German names. The preset is stored by index, so a label change keeps the restored preset;
 a changed entity name, however, gives Home Assistant a new entity.
 
 ## Light representation and transport limits

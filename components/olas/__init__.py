@@ -49,7 +49,7 @@ ACTIONS = [
 
 # Default entity names per language. Entity names determine the Home Assistant entity
 # identity, so changing the language of an installed gateway creates new entities.
-# German is the default: its names equal those of the retired single-device gateway.
+# German matches the names of the original installation; set `language: de` to keep them.
 CONF_LANGUAGE = "language"
 NAMES = {
     "de": {
@@ -80,7 +80,7 @@ NAMES = {
         "white_options": ["Warm white", "Neutral white", "Daylight white"],
     },
 }
-DEFAULT_LANGUAGE = "de"
+DEFAULT_LANGUAGE = "en"
 EVENT_TYPES = [
     "direction_requested",
     "direction_received",
@@ -182,6 +182,8 @@ DEVICE_SCHEMA = cv.Schema(
 )
 
 CONFIG_SCHEMA = cv.All(
+    # The component uses remote_base and entity APIs of this release.
+    cv.require_esphome_version(2026, 10, 1),
     _fill_entity_names,
     cv.Schema(
         {

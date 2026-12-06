@@ -117,8 +117,11 @@ installations; a branch ref changes underneath the profile.
 
 `mise run test` also runs the host tests of the multi-device core.
 `mise run test-component` checks the component schema, including the `language`
-option; `mise run config` and `mise run compile` above build the complete gateway
-with two synthetic devices.
+option, and validates `esphome/examples/device-builder.yaml` with its GitHub sources
+replaced by this checkout: as published, with a fan added, and on a classic ESP32 with
+other pins. The last case is configuration only; no build and no hardware.
+`mise run config` and `mise run compile` above build the reference gateway with two
+synthetic devices.
 
 **Never flash `tests/fixtures/olas-component.yaml` or
 `esphome/validation.yaml`.** Their addresses are synthetic. These checks
