@@ -53,8 +53,8 @@ class Device {
   }
 
   // True for a new valid press of this device. Repeated copies of one press are
-  // filtered with the same bounded, non-sliding 400 ms heuristic as the single-device
-  // gateway. Another sequence value is a new press and is accepted immediately.
+  // filtered with a bounded, non-sliding 400 ms heuristic. Another sequence value is a
+  // new press and is accepted immediately.
   bool receive(uint64_t raw, uint32_t now_ms, Frame &out) {
     Frame frame;
     if (!decode_frame(raw, address_, check_xor_, frame))

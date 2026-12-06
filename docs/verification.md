@@ -26,15 +26,16 @@ Prepare the intended private installation with the
 steps here verify **passive RF learning**, not general installation.
 Keep captures and credentials in ignored `esphome/local/`.
 
-For an unknown target, use `olas_control_enabled: "false"` and
-`olas_fan_internal: "true"`. Normal RX-state updates and fan TX are then
-disabled and the RF proxy package is excluded. The internal fan cannot be
-controlled from HA. No placeholder-derived RF command should be transmitted.
-The learning feature itself is passive, including when normal control is on.
+For an unknown target, keep the template's empty `devices: []` list. The
+gateway then has no fan entities and no Olas send path, so no placeholder-derived
+Olas command can be transmitted; the generic RF proxy stays present and follows
+the [one-owner rule](architecture.md#shared-transmitter-limits-esphome-2026101).
+The learning feature itself is passive, including when fans are configured.
 After comparing against the actually flashed config and preserving access,
-upload the regular gateway with the selected profile, connect HA and open logs.
-Press **RF lernen (60 s)**, then deliberately press speed 1, speed 2 and off
-on exactly one remote. Stop early with **RF Lernen stoppen** if needed.
+upload the gateway with the selected profile, connect HA and open logs.
+Press the learning button (**Learn RF (60 s)** / **RF lernen (60 s)**), then
+deliberately press speed 1, speed 2 and off on exactly one remote. Stop early
+with the stop button if needed.
 
 Expected: stable ID, matching function codes, changing 2-bit sequence and a
 consistent `xor_candidate` across several presses. The log labels all frames
@@ -45,9 +46,8 @@ of the same raw frame within 400 ms are suppressed only in diagnostic logging.
 
 Confirm that no candidate logs appear outside the window, the window ends
 after 60 seconds and reboot leaves it inactive. Record sanitized observations
-in the relevant GitHub issue/PR and keep raw captures private. Only then fill
-the intended device's RF settings, enable RF control
-and expose the fan again. No persistent pairing or TX validation is claimed.
+in the relevant GitHub issue/PR and keep raw captures private. Only then add
+the intended device to the profile's `olas:` block. No persistent pairing or TX validation is claimed.
 
 ## Generic ESPHome RF-proxy diagnostic — #23
 
@@ -89,7 +89,8 @@ native Windows; cross-platform host tests do not prove live RF behavior.
 
 Run with the ESPHome 2026.10.1 CLI installed by mise; these commands do not
 flash the device and do not use real credentials. They use the synthetic
-`esphome/validation.yaml` fixture, which includes the regular shared package.
+`esphome/validation.yaml` fixture, which includes the regular shared package
+with two synthetic devices.
 
 ```bash
 mise run test-profiles
@@ -102,20 +103,25 @@ package, then validate two isolated profiles with different synthetic data.
 They also verify target selection and that a failed build prevents installation.
 They never contact hardware. Never flash the synthetic build fixture.
 
+### Remote source check
+
+The [checkout-free profile](../README.md#use-without-a-checkout) fetches the
+gateway package and the component from GitHub. To check a pushed ref, place a
+synthetic profile **outside the repository** with dummy secrets and synthetic
+addresses, set both `@<ref>` values to that ref, then run `esphome config` and
+`esphome compile` on it. Success shows that the published files resolve, validate
+and build at that ref, nothing about radio behavior. Pin a tag or commit for
+installations; a branch ref changes underneath the profile.
+
 ## Multi-device component checks — #16
 
-`mise run test` also runs the host tests of the multi-device core and requires
-both codec copies to be identical. These commands check the component schema and
-build the complete gateway with two synthetic devices:
-
-```bash
-mise run test-component
-mise run config-multi
-mise run compile-multi
-```
+`mise run test` also runs the host tests of the multi-device core.
+`mise run test-component` checks the component schema, including the `language`
+option; `mise run config` and `mise run compile` above build the complete gateway
+with two synthetic devices.
 
 **Never flash `tests/fixtures/olas-component.yaml` or
-`esphome/validation-multi.yaml`.** Their addresses are synthetic. These checks
+`esphome/validation.yaml`.** Their addresses are synthetic. These checks
 establish neither radio behavior, Home Assistant presentation nor two real fans on
 one gateway. Use the [physical regression matrix](#physical-regression-matrix) for
 each fan separately, then confirm that a command for one fan leaves the other
@@ -136,7 +142,7 @@ mise run compile
 ```
 
 `config` and `compile` use only the committed synthetic
-`esphome/validation.yaml` with dummy credentials and one synthetic RF ID.
+`esphome/validation.yaml` with dummy credentials and two synthetic RF IDs.
 The **negative smoke test** creates a temporary sibling of that fixture
 with a deliberately missing gateway `!include`, verifies that ESPHome fails
 *specifically* for that missing path, and deletes the temporary file.
@@ -188,7 +194,7 @@ logs**, and **independent physical response** separately in the PR / issues
 | Manual action | RX / HA check | TX check | Physical check |
 |---|---|---|---|
 | HA light ON `0x7C`, then OFF `0xBC`, fan stopped and running | HA power estimate independent of fan | One logical request each, four identical copies; next sequence once | Lamp follows; fan unaffected |
-| HA Warmweiß `0x6C`, Neutralweiß `0x64`, Tageslichtweiß `0x84` | Exactly three select choices; no brightness/Kelvin | Each code individually, no extra power command | Observe each white tone, power side effects and fan behaviour separately |
+| HA warm `0x6C`, neutral `0x64`, daylight white `0x84` | Exactly three select choices; no brightness/Kelvin | Each code individually, no extra power command | Observe each white tone, power side effects and fan behaviour separately |
 | Remote each of the five light commands | Matching HA power or preset; other estimate retained | No Olas TX request from RX publication | Lamp responds to remote; no second action/echo |
 | Alternate HA fan/light and remote fan/light through sequence wrap | Shared next-sequence follows accepted remote commands | Correct code/sequence, unchanged timings/copies | All six fan speeds/off and light still work |
 | Repeat identical button twice, then rapid distinct commands | New sequence accepted; existing 400 ms exact-frame dedup retained | Both deliberate HA requests submitted; copies do not consume sequences | Legitimate presses retained; record losses rather than assume delivery |
@@ -292,8 +298,7 @@ bits and release behavior. ESPHome `on_raw` reports positive intervals as
 carrier ON and negative intervals as OFF. A simplified
 `7346,-1093,709,-340,337,-736,...` means sync, bit `1`, bit `0` under the
 [documented bit timing](protocol.md#physical-coding).
-The 192-symbol RMT batch limit, the single-device gateway's first-frame
-processing and the 400 ms duplicate window may hide held RF activity
+The 192-symbol RMT batch limit and the 400 ms duplicate window may hide held RF activity
 ([receive batching](architecture.md#receive-batching-and-duplicate-suppression)). Only repeatable raw captures can establish a rule.
 
 ## Handling a validation failure

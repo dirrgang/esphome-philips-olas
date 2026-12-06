@@ -4,7 +4,8 @@
 # and preserve Wi-Fi, API and OTA access.
 
 substitutions:
-  olas_components_path: ../../../components
+  # Local path relative to the profile, or github://dirrgang/esphome-philips-olas@<ref>.
+  olas_components_source: ../../../components
   olas_node_name: olas-rf-gateway
   olas_friendly_name: Olas RF Gateway
 
@@ -12,9 +13,7 @@ packages:
   rf_proxy: !include packages/olas-rf-proxy.yaml
 
 external_components:
-  - source:
-      type: local
-      path: ${olas_components_path}
+  - source: ${olas_components_source}
     components: [olas]
 
 esphome:

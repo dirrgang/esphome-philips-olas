@@ -44,6 +44,7 @@ class ComponentConfigTests(unittest.TestCase):
         else:
             self.assertNotEqual(result.returncode, 0, output)
             self.assertIn(expected_error, output)
+        return output
 
     def test_two_devices(self):
         self.validate(FIXTURE)
@@ -94,6 +95,25 @@ class ComponentConfigTests(unittest.TestCase):
                 "      name: Fan A\n",
                 "      name: Fan A\n      light:\n        name: Lamp A\n",
             )
+        )
+
+    def test_german_default_names(self):
+        # The default keeps the entity names, and so the identity, of installed gateways.
+        output = self.validate(FIXTURE)
+        for name in ["Fan A Licht", "Fan B Drehrichtung wechseln", "RF lernen (60 s)"]:
+            self.assertIn(name, output)
+
+    def test_english_names(self):
+        output = self.validate(
+            FIXTURE.replace("  devices:\n", "  language: en\n  devices:\n")
+        )
+        for name in ["Fan A Light", "Fan B Toggle direction", "Learn RF (60 s)"]:
+            self.assertIn(name, output)
+        self.assertNotIn("Licht", output)
+
+    def test_unknown_language(self):
+        self.validate(
+            FIXTURE.replace("  devices:\n", "  language: fr\n  devices:\n"), "language"
         )
 
     def test_duplicate_device_names_are_rejected(self):

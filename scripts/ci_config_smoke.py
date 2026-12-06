@@ -9,7 +9,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURE = ROOT / "esphome" / "validation.yaml"
-VALID_INCLUDE = "gateway: !include olas-rf-gateway.yaml"
+VALID_INCLUDE = "gateway: !include olas-multi-gateway.yaml"
 MISSING_INCLUDE = "gateway: !include __ci_missing_olas_gateway__.yaml"
 
 
