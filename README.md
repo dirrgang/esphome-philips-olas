@@ -236,6 +236,8 @@ as a package and set `olas_components_source: github://dirrgang/esphome-philips-
   multi-device architecture.
 - [Hardware](docs/hardware.md), [upstream attribution](docs/upstream.md) and
   [agent/contribution rules](AGENTS.md).
+- [Contributing](CONTRIBUTING.md) and [security policy](SECURITY.md). From the first
+  release on, `CHANGELOG.md` lists the changes of each version.
 - [GitHub Issues](https://github.com/dirrgang/esphome-philips-olas/issues):
   remaining work and dated evidence.
 
