@@ -31,6 +31,12 @@ the `stable` branch to each new release, so every install builds the latest one.
 reuses its copy for up to a day. Before version 1.0, a minor release may contain breaking
 changes, which then arrive without a configuration edit; pin a tag if that matters.
 
+**Development channel:** use `main` as `<ref>`, also with `refresh: 0s`, to build every
+merged change before it is released. Changes on `main` have passed CI but may not have
+run on a fan yet; a release follows once they have run on a gateway without problems.
+Use it to test a fix or to help with the next release; to go back, set `<ref>` to the
+last release tag and install again.
+
 ### Pins
 
 The radio package defines its pins as substitutions. The defaults are the tested wiring
