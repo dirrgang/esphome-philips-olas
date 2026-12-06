@@ -24,6 +24,9 @@ api:
 
 ota:
   - platform: esphome
+    # Empty block: OTA uploads are encrypted and authenticated with the API key.
+    # Without it, anyone on the network could install firmware.
+    encryption:
 
 wifi:
   ssid: !secret wifi_ssid
