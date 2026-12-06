@@ -5,7 +5,7 @@
 # ///
 """Bounded RF-proxy diagnosis for #23; no firmware or HA changes.
 
-Codec mirrors esphome/include/olas_protocol.h (including its timing windows).
+Codec mirrors components/olas/olas_protocol.h (including its timing windows).
 API dependency matches ESPHome 2026.10.1. Importing this module never connects.
 """
 

@@ -7,21 +7,22 @@
 
 Independent ESPHome gateway for Philips Olas ceiling fans, using an ESP32-S2
 Mini and CC1101 at 434 MHz ASK/OOK. Not an official Philips/Signify product.
-It integrates a six-speed Home Assistant fan, independent light ON/OFF,
-three discrete white presets (**Warmweiß**, **Neutralweiß**, **Tageslichtweiß**),
-original-remote reception and passive RF learning.
+One gateway controls one or more fans. Each fan gets a six-speed Home Assistant
+fan, independent light ON/OFF, three discrete white presets (warm, neutral,
+daylight), original-remote reception and passive RF learning.
 
-**Controls:** `Drehrichtung wechseln` toggles direction;
-`Schlafmodus auslösen` requests sleep; three buttons request 1 h / 3 h / 6 h
-timers. The native **Aktion** event entity reports `*_requested` (local
+**Controls:** per fan, buttons toggle the direction, request sleep and request
+1 h / 3 h / 6 h timers. An event entity per fan reports `*_requested` (local
 send request) and `*_received` (decoded remote command). Buttons have no
 persistent active-mode/timer state. Sleep physically starts a stopped fan in
-the tested setup; the HA ON indication is an estimate, not feedback.
+the tested setup; the HA ON indication is an estimate, not feedback. Entity
+names are German by default (`Licht`, `Drehrichtung wechseln`, …); set
+`language: en` for English names.
 
 **Known limits:** brightness and continuous Kelvin controls are not
 implemented. Fan/light values represent commanded or overheard state, **not
-physical telemetry**; reboot or lost RF can make them stale. The current
-firmware controls **one RF ID per installed profile**. Device commands and
+physical telemetry**; reboot or lost RF can make them stale. Several fans on
+one gateway need to be within its radio range. Device commands and
 open questions belong to [protocol](docs/protocol.md), while HA state,
 events and RF-proxy concurrency belong to
 [architecture](docs/architecture.md). Dated hardware evidence and unresolved
@@ -78,7 +79,7 @@ stock HA generic RF receiver. See
 
 ## Private hardware workspace
 
-Create one private profile per installation from the generic template:
+Create one private profile per gateway from the generic template:
 
 ```sh
 mise run init-local -- --profile site-a
@@ -93,18 +94,18 @@ is gitignored: keep profiles, secrets, captures, logs, firmware and supplied
 device exports there. Only generic templates belong in the public repository.
 Each `esphome/local/<profile>/` contains its own:
 
-- `gateway.yaml`: includes the shared gateway; supplies node/friendly/fan names,
-  RF control settings and optional hardware/network/debug overrides.
-- `secrets.yaml`: Wi-Fi, API/AP credentials and this target's fan ID/check.
+- `gateway.yaml`: includes the shared gateway; supplies node/friendly names,
+  the `olas:` block with its fans and optional hardware/network/debug overrides.
+- `secrets.yaml`: Wi-Fi, API/AP credentials and each fan's address/check.
 - `targets.toml`: named upload/log destinations (IP/host or serial port).
 - `.esphome/`: separate build/cache output for this profile.
 
-All profiles include the same `esphome/olas-rf-gateway.yaml`; its protocol code
-has no location-specific data or `!secret` lookups. Secrets are resolved explicitly
-in the private profile and passed into that shared package. Do not create
-`esphome/secrets.yaml`. Existing files there should be moved into the appropriate
-private profile. New profiles disable control and hide the fan while leaving
-learning available. The firmware currently controls **one fan ID per profile**.
+All profiles include the same `esphome/olas-multi-gateway.yaml` and the
+`components/olas` external component; neither holds location-specific data or
+`!secret` lookups. Secrets are resolved explicitly in the private profile. Do not
+create `esphome/secrets.yaml`. Existing files there should be moved into the
+appropriate private profile. A new profile has an empty `devices: []` list: it
+only learns and creates no fan entities.
 
 Before updating an existing device, compare the profile with its actual live
 configuration and preserve its Wi-Fi, API and encrypted OTA access. Compilation
@@ -143,17 +144,17 @@ OLAS_TARGET = "ota"
 Without a selection the default profile is `default`, target `ota`.
 Machine-specific tool-cache overrides also belong in `mise.local.toml`.
 `mise run config` and `mise run compile` validate/build `esphome/validation.yaml`,
-a synthetic fixture using the same shared gateway. **Never install that fixture.**
-`mise run test-profiles` verifies credential isolation and target selection without
-hardware. The fallback AP has no web configuration interface.
+a synthetic two-fan fixture using the same shared gateway. **Never install that
+fixture.** `mise run test-profiles` verifies credential isolation and target
+selection without hardware. The fallback AP has no web configuration interface.
 
 ## Discover a remote
 
-Press **RF lernen (60 s)** in HA, then speed 1, speed 2 and OFF on the
-intended original remote. Check `olas.learn` for one stable device ID and
-check-XOR candidate across different commands and sequence values. Learning
-is passive, ends automatically (or by **RF Lernen stoppen**) and does not
-save a pairing.
+Press the learning button (**Learn RF (60 s)** / **RF lernen (60 s)**) in HA, then
+speed 1, speed 2 and OFF on the intended original remote. Check `olas.learn` for
+one stable device ID and check-XOR candidate across different commands and
+sequence values. Learning is passive, ends automatically (or by the stop button),
+works with an empty fan list and does not save a pairing.
 
 Two independent physical units had different IDs/check constants, each
 matching XOR of its three ID bytes. This is a useful derivation, **not**
@@ -162,39 +163,48 @@ retain an explicit check-XOR override. See
 [protocol/check derivation](docs/protocol.md#check-byte-and-per-device-xor-constant).
 RF timing alone is not authentication.
 
-Save the verified ID/check in the intended profile's **private**
-`secrets.yaml`; enable `olas_control_enabled: "true"` and expose the fan
-with `olas_fan_internal: "false"`. Validate, compile and install that
-profile, then perform the
-[physical smoke tests](docs/verification.md#physical-regression-matrix).
-New profiles default to disabled control and hidden fan. A different device
-requires its own capture and verification.
-
-## Several fans on one gateway (experimental)
-
-`esphome/olas-multi-gateway.yaml` drives several fans from one CC1101 through the
-`components/olas` external component. Include it from a private profile instead of
-the single-device gateway, keep the same secrets and add:
+Save the verified ID/check in the profile's **private** `secrets.yaml` and add
+the fan to its `olas:` block:
 
 ```yaml
 olas:
   receiver_id: rf_rx
   transmitter_id: olas_tx
+  language: en # or de, the default; changing it later creates new HA entities
   devices:
     - id: fan_a
-      name: Philips Olas # Same name keeps the existing Home Assistant entities.
-      address: !secret olas_fan_id
-      check_xor: !secret olas_check_xor
+      name: Philips Olas
+      address: !secret olas_a_address
+      check_xor: !secret olas_a_check_xor
     - id: fan_b
       name: Philips Olas 2
-      address: !secret olas_fan_b_id
-      check_xor: !secret olas_fan_b_check_xor
+      address: !secret olas_b_address
+      check_xor: !secret olas_b_check_xor
 ```
 
-Each fan gets the entities described above. **RF lernen (60 s)** works with an
-empty `devices: []` list. Radio coverage is not guaranteed; a further gateway is
-the [documented fallback](docs/decisions/0001-esphome-owned-multi-device-olas.md).
-Physical test scope is in [#20](https://github.com/dirrgang/esphome-philips-olas/issues/20).
+Entity names derive from the fan name; an entity block (for example
+`light: {name: …}`) overrides a single one. Validate, compile and install the
+profile, then perform the
+[physical smoke tests](docs/verification.md#physical-regression-matrix).
+Each further fan requires its own capture and verification. Radio coverage is
+not guaranteed; a further gateway is the
+[documented fallback](docs/decisions/0001-esphome-owned-multi-device-olas.md).
+
+## Use without a checkout
+
+A profile can also take the gateway and component from GitHub instead of local
+files. Pin a release tag or commit rather than a moving branch:
+
+```yaml
+packages:
+  gateway: github://dirrgang/esphome-philips-olas/esphome/olas-multi-gateway.yaml@<ref>
+
+substitutions:
+  olas_components_source: github://dirrgang/esphome-philips-olas@<ref>
+  # node names and !secret credentials as in the local template
+```
+
+The `olas:` block stays the same.
 
 ## Documentation
 

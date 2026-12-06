@@ -11,17 +11,10 @@ else
   echo "C++ compiler not found. On Windows, run mise install; on Unix, install GCC/Clang." >&2
   exit 1
 fi
-"${COMPILER[@]}" -std=c++17 -Wall -Wextra -Werror -pedantic -I"$ROOT/esphome/include" \
+"${COMPILER[@]}" -std=c++17 -Wall -Wextra -Werror -pedantic -I"$ROOT/components/olas" \
   "$ROOT/tests/test_protocol.cpp" -o "$TMP/olas-tests"
 "$TMP/olas-tests"
 
-# ESPHome copies these headers to different build locations, and private profiles
-# name the esphome/include path. Keep both copies identical until the single-device
-# gateway is retired (ADR 0001).
-cmp -s "$ROOT/esphome/include/olas_protocol.h" "$ROOT/components/olas/olas_protocol.h" || {
-  echo "Divergent Olas codecs: sync esphome/include and components/olas" >&2
-  exit 1
-}
 "${COMPILER[@]}" -std=c++17 -Wall -Wextra -Werror -pedantic -I"$ROOT/components/olas" \
   "$ROOT/tests/test_core.cpp" -o "$TMP/olas-core-tests"
 "$TMP/olas-core-tests"

@@ -1,5 +1,5 @@
 # Build and config fixture ONLY. Both address/check pairs are synthetic, not captures.
-# Never flash this fixture. It validates the schema; esphome/validation-multi.yaml
+# Never flash this fixture. It validates the schema; esphome/validation.yaml
 # builds the complete gateway.
 esphome:
   name: olas-component-test

@@ -7,37 +7,49 @@ Original Olas remote  ──433 MHz──▶ CC1101 ──RMT/SPI──▶ ESP32
 Home Assistant         ──API──────▶ ESP32-S2 ──RMT/SPI──▶ CC1101 ──433 MHz──▶ Fan
 ```
 
-- The receiver scans raw marks/spaces for a valid frame; the pure helper
-  `esphome/include/olas_protocol.h` checks ID, checksum and framing.
-- Fan and binary-light `on_state`, the white-preset select's `set_action`,
-  and direction/sleep/timer buttons' `on_press`
-  invoke the same synchronous `olas_send` script. The portable `send_command`
-  template uses the existing transmitter's TransmitCall API, encodes 41 bits,
-  submits four identical copies, and decrements the shared 2-bit sequence once.
-- RX `publish_state()` can trigger `on_state`; a scoped `olas_rf_update` guard
-  prevents echo. Light RX publishes remote/current values directly. Its template
-  binary output is inert because output writes occur later in the light loop,
-  beyond the synchronous guard. Only synchronous publication requests RF.
-- `olas_ready` enables Olas sends after component setup (`on_boot: -100`). Both
-  fan restore publication and light startup publication are suppressed for RF.
-  Fan speed/off mapping and last nonzero speed retention remain unchanged.
+One gateway serves one or more logical Olas devices on one CC1101
+([ADR 0001](decisions/0001-esphome-owned-multi-device-olas.md)). The external
+component `components/olas/` implements it, and `esphome/olas-multi-gateway.yaml`
+is its gateway package.
+
+- `olas_protocol.h` is the pure codec: framing, ID, check and sequence.
+  `olas_core.h` holds the framework-free per-device logic (sequence, duplicate
+  filter, guards, estimates) and the address routing. Both are host-tested.
+- One non-consuming `remote_receiver` listener scans every raw batch, decodes each
+  valid frame and routes it by address. Frames for unknown addresses and wrong
+  checks are ignored; the RF proxy and other listeners still receive the batch.
+- Each device has its own address, explicit check XOR, 2-bit sequence, duplicate
+  filter, guards, estimates and entities: fan, binary light, white-preset select,
+  action event and direction/sleep/timer buttons.
+- Fan `control()`, the light's remote-values listener, the select and the buttons
+  call the device's send path. The portable `send_command` template uses the
+  shared transmitter's TransmitCall API, encodes 41 bits, submits four identical
+  copies and decrements that device's sequence once.
+- A received press is published under the device's publication guard. A send from
+  a callback during that publication is refused, so received state never echoes as
+  RF. A received fan update never reaches `control()`.
+- Sends stay blocked until the gateway component has finished setup (setup
+  priority `LATE`). Restored fan, light and preset values send nothing.
 - Accepted remote frames update command-derived HA estimates without RF echo.
   Direction, sleep and timer actions use the same sequence and receive guards;
   see the [state model](#state-estimates-and-home-assistant-actions).
-- Passive learning uses the same RX callback with an opt-in 60-second window;
-  unknown frames remain candidates, never automatic pairings or TX triggers.
+- Passive learning scans the same batches during an opt-in 60-second window, for
+  any address and with an empty device list. Candidates are never automatic
+  pairings or TX triggers.
 - Per-installation overlays and artifacts live under ignored `esphome/local/`;
   public code and synthetic host fixtures are independent of those files.
-- Each profile resolves its own secrets and passes substitutions to the same
-  shared gateway package. That package never performs a `!secret` lookup.
+- Each profile resolves its own secrets, passes substitutions to the same
+  shared gateway package and defines its devices in the `olas:` block. The
+  package never performs a `!secret` lookup.
   Profile-local target files select IP/OTA or serial deployment independently
   of the firmware configuration. Builds are isolated inside each profile.
 
 ## Why code is separated this way
 
-- The C++ header is a **pure transport-independent protocol codec**: host
-  unit-testable and shareable with an eventual external component.
-- The ESPHome YAML remains thin glue to existing CC1101 and native components.
+- The codec and core headers are **pure, transport-independent C++17**: host
+  unit-testable without ESPHome.
+- The component and gateway YAML stay thin glue to the existing CC1101,
+  remote_base and native entity components.
 - We deliberately avoid copying upstream's ESP8266 driver or web UI because
   ESPHome already manages Wi-Fi, OTA, API, CC1101 and GPIOs.
 
@@ -80,7 +92,7 @@ reception and independent physical effect are different evidence levels. See
   remaining time, cancel/replacement rule or expiry feedback is established.
   Physical expiry may leave the prior power estimate stale.
 
-The native **Aktion** `template` event entity provides ten exact
+Each device's action event entity (default name `<fan> Aktion`) provides ten exact
 event types: `direction_requested`, `direction_received`,
 `sleep_requested`, `sleep_received`, `timer_1h_requested`,
 `timer_1h_received`, `timer_3h_requested`, `timer_3h_received`,
@@ -93,21 +105,11 @@ action state. Actual HA event rendering in the final
 [PR #32](https://github.com/dirrgang/esphome-philips-olas/pull/32)
 firmware remains unverified.
 
-The single-device gateway controls **one RF address per private gateway profile**.
-The multi-device gateway addressed two physical fans from one radio in a short
-owner-observed test; its scope and the functions not yet exercised are recorded in
+The gateway addressed two physical fans from one radio in owner-observed use; its
+scope and the functions not yet exercised are recorded in
 [#20](https://github.com/dirrgang/esphome-philips-olas/issues/20). Host-only
 A → B → A sequence-isolation tests are not physical multi-device support.
-The accepted target is a multi-device ESPHome component
-([ADR 0001](decisions/0001-esphome-owned-multi-device-olas.md)); see
-[#16](https://github.com/dirrgang/esphome-philips-olas/issues/16) and
-[#20](https://github.com/dirrgang/esphome-philips-olas/issues/20).
-`components/olas/` implements it, and `esphome/olas-multi-gateway.yaml` is its
-gateway package; the single-device `esphome/olas-rf-gateway.yaml` is unchanged.
-The component has one receiver listener that routes frames by address, and each
-device has its own sequence, duplicate filter, guards, estimates and entities.
-A received fan update never reaches `control()`, so it cannot echo RF; the light
-keeps the inert-output design above. A fan with no saved speed assumes speed 1, so
+A fan with no saved speed assumes speed 1, so
 a first turn-on does not use ESPHome's default of full speed; after sleep from a cold
 boot, Home Assistant therefore shows this assumed speed. The gateway sets
 `reboot_timeout: 0s`, so it keeps following the remotes without an API client, but it
@@ -117,9 +119,12 @@ optimistic assumption, not a measurement: remote use while the gateway is off, a
 expiring or a power loss within the 10 s flash write interval leaves the restored value
 stale until the next command or received press. The next RF sequence is saved per fan
 on the same terms, because a restarted counter may repeat the fan's last sequence; see
-[#14](https://github.com/dirrgang/esphome-philips-olas/issues/14). The codec exists in `esphome/include/` and
-`components/olas/`; the host tests require both copies to be identical until the
-single-device gateway is retired.
+[#14](https://github.com/dirrgang/esphome-philips-olas/issues/14).
+
+Entity names derive from each device's name. The component's `language` option
+selects German (default) or English suffixes, learning-button names and white-preset
+labels. The preset is stored by index, so a label change keeps the restored preset;
+a changed entity name, however, gives Home Assistant a new entity.
 
 ## Light representation and transport limits
 
@@ -233,9 +238,8 @@ frame is 42 symbols (sync plus 41 bits) and 84 timings.
 
 The multi-device component (`components/olas/`) decodes every valid frame at any
 offset in a batch, routes it by address and rejects noise, wrong checks,
-unknown IDs and partial tails. The single-device gateway uses only the first
-valid frame of a batch. Both suppress an **exact** repeated frame for roughly
-400 ms per device. That is a heuristic for multiple copies of one physical press,
+unknown IDs and partial tails. It suppresses an **exact** repeated frame for
+roughly 400 ms per device. That is a heuristic for multiple copies of one physical press,
 not a reliable boundary for rapid presses or held buttons.
 
 Consequences that host tests cannot settle:

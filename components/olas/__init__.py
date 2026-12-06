@@ -38,16 +38,49 @@ OlasActionButton = olas_ns.class_("OlasActionButton", button.Button)
 OlasLearnButton = olas_ns.class_("OlasLearnButton", button.Button)
 OlasActionEvent = olas_ns.class_("OlasActionEvent", event.Event)
 
-# Config key, default name suffix and codec constant. The suffixes equal the entity
-# names of the single-device gateway, so a migrated fan keeps its Home Assistant identity.
+# Config key and codec constant of each stateless action.
 ACTIONS = [
-    ("direction", "Drehrichtung wechseln", "DIRECTION_TOGGLE"),
-    ("sleep", "Schlafmodus auslösen", "SLEEP"),
-    ("timer_1h", "Timer 1 h", "TIMER_1H"),
-    ("timer_3h", "Timer 3 h", "TIMER_3H"),
-    ("timer_6h", "Timer 6 h", "TIMER_6H"),
+    ("direction", "DIRECTION_TOGGLE"),
+    ("sleep", "SLEEP"),
+    ("timer_1h", "TIMER_1H"),
+    ("timer_3h", "TIMER_3H"),
+    ("timer_6h", "TIMER_6H"),
 ]
-WHITE_OPTIONS = ["Warmweiß", "Neutralweiß", "Tageslichtweiß"]
+
+# Default entity names per language. Entity names determine the Home Assistant entity
+# identity, so changing the language of an installed gateway creates new entities.
+# German is the default: its names equal those of the retired single-device gateway.
+CONF_LANGUAGE = "language"
+NAMES = {
+    "de": {
+        CONF_LIGHT: "Licht",
+        CONF_WHITE_PRESET: "Weißton",
+        CONF_ACTION_EVENT: "Aktion",
+        "direction": "Drehrichtung wechseln",
+        "sleep": "Schlafmodus auslösen",
+        "timer_1h": "Timer 1 h",
+        "timer_3h": "Timer 3 h",
+        "timer_6h": "Timer 6 h",
+        CONF_LEARN_START: "RF lernen (60 s)",
+        CONF_LEARN_STOP: "RF Lernen stoppen",
+        # Option labels only: the preset is selected and stored by index.
+        "white_options": ["Warmweiß", "Neutralweiß", "Tageslichtweiß"],
+    },
+    "en": {
+        CONF_LIGHT: "Light",
+        CONF_WHITE_PRESET: "White preset",
+        CONF_ACTION_EVENT: "Action",
+        "direction": "Toggle direction",
+        "sleep": "Start sleep mode",
+        "timer_1h": "Timer 1 h",
+        "timer_3h": "Timer 3 h",
+        "timer_6h": "Timer 6 h",
+        CONF_LEARN_START: "Learn RF (60 s)",
+        CONF_LEARN_STOP: "Stop RF learning",
+        "white_options": ["Warm white", "Neutral white", "Daylight white"],
+    },
+}
+DEFAULT_LANGUAGE = "de"
 EVENT_TYPES = [
     "direction_requested",
     "direction_received",
@@ -79,80 +112,98 @@ def _unique_addresses(devices):
     return devices
 
 
-def _fill_entity_names(device):
-    """Derive entity names from the device name; an entity block may override them."""
+def _fill(config, key, entity_name, **extra):
+    """Set an entity's default name and options; an entity block may override them."""
+    entity = dict(config.get(key) or {})
+    entity.setdefault(CONF_NAME, entity_name)
+    for extra_key, value in extra.items():
+        entity.setdefault(extra_key, value)
+    config[key] = entity
+
+
+def _fill_device_names(device, names):
+    """Derive entity names from the device name in the configured language."""
     if not isinstance(device, dict) or CONF_NAME not in device:
         return device  # The schema reports the missing or malformed value.
     name = device[CONF_NAME]
     filled = dict(device)
-
-    def fill(key, entity_name, **extra):
-        entity = dict(device.get(key) or {})
-        entity.setdefault(CONF_NAME, entity_name)
-        for extra_key, value in extra.items():
-            entity.setdefault(extra_key, value)
-        filled[key] = entity
-
     # Optimistic: the last commanded or overheard state still applies after a restart.
     # This restores the estimate only and sends nothing; an entity block may override it.
-    fill(CONF_FAN, name, restore_mode="RESTORE_DEFAULT_OFF")
-    fill(CONF_LIGHT, f"{name} Licht", restore_mode="RESTORE_DEFAULT_OFF")
-    fill(CONF_WHITE_PRESET, f"{name} Weißton")
-    fill(CONF_ACTION_EVENT, f"{name} Aktion")
-    for key, suffix, _ in ACTIONS:
-        fill(key, f"{name} {suffix}")
+    _fill(filled, CONF_FAN, name, restore_mode="RESTORE_DEFAULT_OFF")
+    _fill(filled, CONF_LIGHT, f"{name} {names[CONF_LIGHT]}", restore_mode="RESTORE_DEFAULT_OFF")
+    for key in [CONF_WHITE_PRESET, CONF_ACTION_EVENT, *(key for key, _ in ACTIONS)]:
+        _fill(filled, key, f"{name} {names[key]}")
     return filled
 
 
-DEVICE_SCHEMA = cv.All(
+def _fill_entity_names(config):
+    """Apply the language's default names before the schema validates the entities."""
+    if not isinstance(config, dict):
+        return config  # The schema reports the malformed value.
+    try:
+        language = cv.one_of(*NAMES, lower=True)(config.get(CONF_LANGUAGE, DEFAULT_LANGUAGE))
+    except cv.Invalid as error:
+        raise cv.Invalid(str(error), path=[CONF_LANGUAGE]) from error
+    names = NAMES[language]
+    filled = dict(config)
+    filled[CONF_LANGUAGE] = language
+    devices = config.get(CONF_DEVICES)
+    if isinstance(devices, list):
+        filled[CONF_DEVICES] = [_fill_device_names(device, names) for device in devices]
+    for key in [CONF_LEARN_START, CONF_LEARN_STOP]:
+        _fill(filled, key, names[key])
+    return filled
+
+
+DEVICE_SCHEMA = cv.Schema(
+    {
+        cv.Required(CONF_ID): cv.declare_id(OlasDevice),
+        cv.Required(CONF_NAME): cv.string_strict,
+        cv.Required(CONF_ADDRESS): cv.All(
+            _integer, cv.int_range(min=0, max=0xFFFFFF)
+        ),
+        # Explicit per device: the ID-byte XOR is a candidate, not a universal rule.
+        cv.Required(CONF_CHECK_XOR): cv.All(
+            _integer, cv.int_range(min=0, max=0xFF)
+        ),
+        cv.Required(CONF_FAN): fan.fan_schema(OlasFan).extend(cv.COMPONENT_SCHEMA),
+        cv.Required(CONF_LIGHT): light.BINARY_LIGHT_SCHEMA.extend(
+            {cv.GenerateID(CONF_OUTPUT_ID): cv.declare_id(OlasLightOutput)}
+        ),
+        cv.Required(CONF_WHITE_PRESET): select.select_schema(
+            OlasWhiteSelect
+        ).extend(cv.COMPONENT_SCHEMA),
+        cv.Required(CONF_ACTION_EVENT): event.event_schema(OlasActionEvent),
+        **{
+            cv.Required(key): button.button_schema(OlasActionButton)
+            for key, _ in ACTIONS
+        },
+    }
+)
+
+CONFIG_SCHEMA = cv.All(
     _fill_entity_names,
     cv.Schema(
         {
-            cv.Required(CONF_ID): cv.declare_id(OlasDevice),
-            cv.Required(CONF_NAME): cv.string_strict,
-            cv.Required(CONF_ADDRESS): cv.All(
-                _integer, cv.int_range(min=0, max=0xFFFFFF)
+            cv.GenerateID(): cv.declare_id(OlasGateway),
+            cv.Required(CONF_RECEIVER_ID): cv.use_id(remote_base.RemoteReceiverBase),
+            cv.Required(CONF_TRANSMITTER_ID): cv.use_id(
+                remote_base.RemoteTransmitterBase
             ),
-            # Explicit per device: the ID-byte XOR is a candidate, not a universal rule.
-            cv.Required(CONF_CHECK_XOR): cv.All(
-                _integer, cv.int_range(min=0, max=0xFF)
+            # Default entity names; already applied by _fill_entity_names.
+            cv.Required(CONF_LANGUAGE): cv.one_of(*NAMES, lower=True),
+            # May be empty: a new installation learns its remote before any fan is configured.
+            cv.Required(CONF_DEVICES): cv.All(
+                cv.ensure_list(DEVICE_SCHEMA), _unique_addresses
             ),
-            cv.Required(CONF_FAN): fan.fan_schema(OlasFan).extend(cv.COMPONENT_SCHEMA),
-            cv.Required(CONF_LIGHT): light.BINARY_LIGHT_SCHEMA.extend(
-                {cv.GenerateID(CONF_OUTPUT_ID): cv.declare_id(OlasLightOutput)}
-            ),
-            cv.Required(CONF_WHITE_PRESET): select.select_schema(
-                OlasWhiteSelect
-            ).extend(cv.COMPONENT_SCHEMA),
-            cv.Required(CONF_ACTION_EVENT): event.event_schema(OlasActionEvent),
-            **{
-                cv.Required(key): button.button_schema(OlasActionButton)
-                for key, _, _ in ACTIONS
-            },
+            cv.Required(CONF_LEARN_START): button.button_schema(OlasLearnButton),
+            cv.Required(CONF_LEARN_STOP): button.button_schema(OlasLearnButton),
         }
-    ),
+    ).extend(cv.COMPONENT_SCHEMA),
 )
 
-CONFIG_SCHEMA = cv.Schema(
-    {
-        cv.GenerateID(): cv.declare_id(OlasGateway),
-        cv.Required(CONF_RECEIVER_ID): cv.use_id(remote_base.RemoteReceiverBase),
-        cv.Required(CONF_TRANSMITTER_ID): cv.use_id(remote_base.RemoteTransmitterBase),
-        # May be empty: a new installation learns its remote before any fan is configured.
-        cv.Required(CONF_DEVICES): cv.All(
-            cv.ensure_list(DEVICE_SCHEMA), _unique_addresses
-        ),
-        cv.Optional(
-            CONF_LEARN_START, default={CONF_NAME: "RF lernen (60 s)"}
-        ): button.button_schema(OlasLearnButton),
-        cv.Optional(
-            CONF_LEARN_STOP, default={CONF_NAME: "RF Lernen stoppen"}
-        ): button.button_schema(OlasLearnButton),
-    }
-).extend(cv.COMPONENT_SCHEMA)
 
-
-async def _device_to_code(gateway, config):
+async def _device_to_code(gateway, config, white_options):
     device = cg.new_Pvariable(
         config[CONF_ID], config[CONF_NAME], config[CONF_ADDRESS], config[CONF_CHECK_XOR]
     )
@@ -168,7 +219,7 @@ async def _device_to_code(gateway, config):
     cg.add(device.set_light(await cg.get_variable(light_config[CONF_ID])))
 
     white = await select.new_select(
-        config[CONF_WHITE_PRESET], device, options=WHITE_OPTIONS
+        config[CONF_WHITE_PRESET], device, options=white_options
     )
     await cg.register_component(white, config[CONF_WHITE_PRESET])
     cg.add(device.set_white_select(white))
@@ -178,7 +229,7 @@ async def _device_to_code(gateway, config):
     )
     cg.add(device.set_action_event(action_event))
 
-    for key, _, constant in ACTIONS:
+    for key, constant in ACTIONS:
         await button.new_button(
             config[key], device, cg.RawExpression(f"::olas::{constant}")
         )
@@ -191,8 +242,9 @@ async def to_code(config):
     transmitter = await cg.get_variable(config[CONF_TRANSMITTER_ID])
     cg.add(gateway.set_transmitter(transmitter))
 
+    white_options = NAMES[config[CONF_LANGUAGE]]["white_options"]
     for device in config[CONF_DEVICES]:
-        await _device_to_code(gateway, device)
+        await _device_to_code(gateway, device, white_options)
 
     await button.new_button(config[CONF_LEARN_START], gateway, True)
     await button.new_button(config[CONF_LEARN_STOP], gateway, False)

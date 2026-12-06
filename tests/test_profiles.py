@@ -4,7 +4,6 @@ import contextlib
 import importlib.util
 import io
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import sys
@@ -25,11 +24,12 @@ class ProfileTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
         for name in ["esphome/examples/local-gateway.yaml.example",
                      "esphome/examples/targets.toml.example", "esphome/secrets.yaml.example",
-                     "esphome/olas-rf-gateway.yaml", "esphome/include/olas_protocol.h",
-                     "esphome/packages/olas-learning.yaml", "esphome/packages/olas-rf-proxy.yaml"]:
+                     "esphome/olas-multi-gateway.yaml", "esphome/packages/olas-rf-proxy.yaml"]:
             target = self.root/name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT/name, target)
+        shutil.copytree(ROOT/"components", self.root/"components",
+                        ignore=shutil.ignore_patterns("__pycache__"))
         self.root_patch = patch.object(runner, "ROOT", self.root)
         self.root_patch.start()
         self.addCleanup(self.root_patch.stop)
@@ -92,38 +92,44 @@ class ProfileTests(unittest.TestCase):
     def test_esphome_resolves_each_profile_even_with_conflicting_root_secrets(self):
         if not shutil.which("esphome"):
             self.skipTest("Install the pinned ESPHome CLI to run credential-isolation validation")
-        wrong = 'wifi_ssid: wrong-root-network\nwifi_password: wrong-root-password\napi_encryption_key: invalid-root-key\nfallback_ap_password: wrong-root-ap\nolas_fan_id: "0xFFFFFF"\nolas_check_xor: "0xFF"\n'
+        wrong = ('wifi_ssid: wrong-root-network\nwifi_password: wrong-root-password\n'
+                 'api_encryption_key: invalid-root-key\nfallback_ap_password: wrong-root-ap\n'
+                 'olas_a_address: "0xFFFFFF"\nolas_a_check_xor: "0xFF"\n')
         (self.root/"esphome/secrets.yaml").write_text(wrong)
         for i, name in enumerate(["site-a", "site-b"], start=1):
             profile = self.profile(name)
             key = base64.b64encode(bytes([i])*32).decode()
-            (profile/"secrets.yaml").write_text(f'wifi_ssid: test-{name}\nwifi_password: password-{name}\napi_encryption_key: {key}\nfallback_ap_password: fallback-{name}\nolas_fan_id: "0x12345{i}"\nolas_check_xor: "0xA{i}"\n')
+            (profile/"secrets.yaml").write_text(
+                f'wifi_ssid: test-{name}\nwifi_password: password-{name}\n'
+                f'api_encryption_key: {key}\nfallback_ap_password: fallback-{name}\n'
+                f'olas_a_address: "0x12345{i}"\nolas_a_check_xor: "0xA{i}"\n')
+            config = profile/"gateway.yaml"
+            # A new profile only learns: no fan, no Olas entities to transmit from.
+            result = self.config(config)
+            self.assertNotIn("    address:", result)
+            self.assertIn("Learn RF (60 s)", result)
+            # Add a device the way the template describes, with this profile's secrets.
+            text = config.read_text()
+            self.assertEqual(text.count("  devices: []\n"), 1)
+            config.write_text(text.replace("  devices: []\n", (
+                "  devices:\n    - id: olas_a\n      name: Fan\n"
+                "      address: !secret olas_a_address\n"
+                "      check_xor: !secret olas_a_check_xor\n")))
+            result = self.config(config)
             # Every value in this disposable tree is synthetic. Inspect the
             # resolved fields, rather than ESPHome's redacted !secret display.
-            result = subprocess.run(["esphome", "config", str(profile/"gateway.yaml"), "--show-secrets"], capture_output=True, text=True)
-            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-            for value in [f"test-{name}", f"password-{name}", key, f"fallback-{name}", f"0x12345{i}"]:
-                self.assertIn(value, result.stdout)
-            self.assertNotIn("wrong-root-", result.stdout)
-            self.assertNotIn("radio_frequency:", result.stdout)
-            self.assertIn("internal: true", result.stdout)
-            # Validate merged package entities, not just a stray internal flag:
-            # receive-only profiles must hide every new RF action button.
-            section = re.search(r"(?ms)^button:\n(.*?)(?=^\S|\Z)", result.stdout).group(1)
-            blocks = re.split(r"(?m)^  - ", section)[1:]
-            buttons = {match.group(1): block for block in blocks
-                       if (match := re.search(r"(?m)^    id: (\S+)$", block))}
-            for button_id in ["olas_direction_toggle", "olas_sleep", "olas_timer_1h",
-                              "olas_timer_3h", "olas_timer_6h"]:
-                self.assertIn("    internal: true\n", buttons[button_id])
-            self.assertIn("    has_direction: false\n", result.stdout)
-            events = re.search(r"(?ms)^event:\n(.*?)(?=^\S|\Z)", result.stdout).group(1)
-            self.assertIn("    id: olas_action\n", events)
-            self.assertIn("    internal: true\n", events)
-            for action in ["direction", "sleep", "timer_1h", "timer_3h", "timer_6h"]:
-                for source in ["requested", "received"]:
-                    self.assertIn(f"      - {action}_{source}\n", events)
+            for value in [f"test-{name}", f"password-{name}", key, f"fallback-{name}",
+                          f"address: {0x123450 + i}", f"check_xor: {0xA0 + i}",
+                          "Fan Toggle direction"]:
+                self.assertIn(value, result)
+            self.assertNotIn("wrong-root-", result)
+            self.assertNotIn(f"address: {0xFFFFFF}", result)
 
+    def config(self, path):
+        result = subprocess.run(["esphome", "config", str(path), "--show-secrets"],
+                                capture_output=True, text=True, timeout=120)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result.stdout
 
 if __name__ == "__main__":
     unittest.main()

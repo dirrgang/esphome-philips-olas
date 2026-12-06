@@ -65,7 +65,7 @@ class OlasGateway : public Component, public remote_base::RemoteReceiverListener
   void setup() override;
   bool on_receive(remote_base::RemoteReceiveData data) override;
   void dump_config() override;
-  // Same point as the single-device gateway, which unlocks sends at boot priority -100.
+  // Olas sends unlock here, late in boot, after the radio and API are set up.
   float get_setup_priority() const override { return setup_priority::LATE; }
 
  protected:

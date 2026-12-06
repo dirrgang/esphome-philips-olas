@@ -45,7 +45,3 @@ jobs:
         run: mise run smoke-config
       - name: Compile ESP32-S2 synthetic firmware (no upload)
         run: mise run compile
-      - name: Validate public synthetic multi-device fixture
-        run: mise run config-multi
-      - name: Compile synthetic multi-device gateway (no upload)
-        run: mise run compile-multi
