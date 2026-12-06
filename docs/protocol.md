@@ -144,12 +144,16 @@ an actual over-air RF measurement.
   independently measured on air. Actual timer activation, replacement,
   cancellation and expiry have not been physically established
   ([#13](https://github.com/dirrgang/esphome-philips-olas/issues/13)).
-- **Rapid remote ON → OFF:** one real test left the fan physically ON, and the
-  gateway observed only the ON action. It is unknown whether the remote emitted
-  a valid OFF frame, the fan rejected it, or timing/air reception caused the
-  failure. Since the remote operates the fan directly, a gateway-only RX/dedup
-  defect cannot explain the physical outcome. This is an *open RF/receiver
-  behavior investigation*, not an established new opcode or frame rule
+- **Rapid presses on the original remote:** when two different keys are
+  pressed in quick succession, the fan carries out only the first. Observed by
+  the owner in both directions (fan ON → OFF left the fan ON; light OFF → ON
+  left the light off, 2026-12-06), not counted on video. The gateway decoded
+  only the first press in these tests, so a gateway-only RX/dedup defect does
+  not explain the outcome. In same-key double presses the remote's sequence
+  still advanced past presses that no receiver delivered. Whether the remote
+  sends the second burst at all, cuts it short, or starts it without the
+  silence a receiver needs is unknown without an independent raw RF capture.
+  This is device behavior, not a new opcode or frame rule
   ([#7](https://github.com/dirrgang/esphome-philips-olas/issues/7)).
 - **Held buttons:** short versus held brightness `0x70` / `0x28` (and
   potential sustained white-tone controls) have not been characterized at

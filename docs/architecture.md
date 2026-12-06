@@ -262,15 +262,15 @@ Consequences that host tests cannot settle:
 - If a second press follows the first press's burst with less than 10 ms of
   silence and the first burst already filled 192 symbols, the second press is
   discarded. Whether the original remote ever leaves such short gaps is not
-  measured; this is a candidate for the gateway seeing only ON in
-  [#7](https://github.com/dirrgang/esphome-philips-olas/issues/7), not an
-  explanation of the fan's own behavior there.
+  measured; this is a candidate for the gateway missing the second of two
+  rapid presses in [#7](https://github.com/dirrgang/esphome-philips-olas/issues/7),
+  not an explanation of the fan's own behavior there.
 
-The original remote's rapid ON → OFF failure cannot be explained by gateway
-deduplication alone because the fan itself remained ON. The observed
-device-level effect is documented in
-[protocol](protocol.md#device-behavior-and-open-protocol-questions);
-controller-side receive improvements are tracked in
+When two keys are pressed rapidly on the original remote, the fan itself carries
+out only the first, and the gateway also decodes only the first
+([protocol](protocol.md#device-behavior-and-open-protocol-questions)). Gateway
+deduplication does not explain this, and in these tests Home Assistant's state
+followed what the fan did. Controller-side receive improvements are tracked in
 [#6](https://github.com/dirrgang/esphome-philips-olas/issues/6)
 and [#7](https://github.com/dirrgang/esphome-philips-olas/issues/7).
 A two-bit sequence counter is not authentication or delivery feedback.
