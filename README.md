@@ -10,6 +10,12 @@ Control Philips Olas ceiling fans from Home Assistant with an ESP32 and a CC1101
 433 MHz radio. An ESPHome external component: one gateway controls several fans and
 follows their original remotes. Not an official Philips/Signify product.
 
+**Alternative:** with Home Assistant 2026.12 or newer, the
+[ha-philips-olas](https://github.com/dirrgang/ha-philips-olas) integration runs the
+protocol in Home Assistant instead and needs only this gateway's
+[RF proxy](docs/configuration.md#rf-proxy), no `olas:` component. Control each fan from
+only one of the two.
+
 ## Features
 
 - Six fan speeds and off, light on/off and three white presets per fan

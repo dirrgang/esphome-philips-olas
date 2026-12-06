@@ -54,6 +54,14 @@ fan entities. Use **one coordinated transmit owner**: independent API clients ca
 each other's completion replies, and a negative reply does not prove that nothing was sent
 ([transport limits](architecture.md#shared-transmitter-limits-esphome-2026101)).
 
+The [ha-philips-olas](https://github.com/dirrgang/ha-philips-olas) Home Assistant
+integration (Home Assistant 2026.12 or newer) uses these proxy entities to control fans
+without the `olas:` component; its README shows a stand-alone gateway configuration with
+the same radio settings. Both can share one gateway: their sends go through the same
+transmitter one after the other, with that Home Assistant instance as the single proxy
+client. A fan must be configured in only one of them, because each keeps its own sequence
+counter and state estimate.
+
 ## The `olas:` block
 
 ```yaml
