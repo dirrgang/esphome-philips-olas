@@ -4,7 +4,7 @@
   "include-component-in-tag": false,
   "bump-minor-pre-major": true,
   "initial-version": "0.1.0",
-  "bootstrap-sha": "cdf093c1f9a2c258ee99eed839afbcbe6edbd6ce",
+  "bootstrap-sha": "5e8f1692118883cea55e07c28a1b9255673e9692",
   "packages": {
     ".": {
       "package-name": "esphome-philips-olas",
