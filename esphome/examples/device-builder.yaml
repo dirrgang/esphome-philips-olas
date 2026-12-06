@@ -54,7 +54,7 @@ packages:
 #   olas_rx_pin: GPIO3   # CC1101 GDO2
 
 # OLAS 3: your fans. Start with an empty list, install, press "Learn RF (60 s)" and
-# learn each remote (README, "Learn a remote"). Then add one entry per fan.
+# learn each remote (docs/configuration.md, "Learning a remote"). Then add one entry per fan.
 olas:
   receiver_id: rf_rx
   transmitter_id: olas_tx

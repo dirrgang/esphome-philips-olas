@@ -22,7 +22,7 @@ deployed multi-device control. Record failures in the relevant issue/PR.
 ## Integrated passive discovery
 
 Prepare the intended private installation with the
-[README setup procedure](../README.md#private-hardware-workspace). The
+[private hardware workspace](development.md#private-hardware-workspace). The
 steps here verify **passive RF learning**, not general installation.
 Keep captures and credentials in ignored `esphome/local/`.
 
@@ -105,7 +105,7 @@ They never contact hardware. Never flash the synthetic build fixture.
 
 ### Remote source check
 
-The [checkout-free profile](../README.md#use-without-a-checkout) fetches the
+The [checkout-free configuration](configuration.md#building-blocks) fetches the
 gateway package and the component from GitHub. To check a pushed ref, place a
 synthetic profile **outside the repository** with dummy secrets and synthetic
 addresses, set both `@<ref>` values to that ref, then run `esphome config` and

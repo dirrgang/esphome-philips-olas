@@ -4,7 +4,7 @@
 # and preserve Wi-Fi, API and OTA access.
 #
 # Other boards: do not override this file. Build your own configuration from the
-# reusable packages instead (README, "Install with the ESPHome Device Builder").
+# reusable packages instead (README "Quick start", docs/configuration.md).
 
 substitutions:
   # Local path relative to the profile, or github://dirrgang/esphome-philips-olas@<ref>.

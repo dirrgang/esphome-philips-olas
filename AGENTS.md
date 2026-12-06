@@ -25,7 +25,9 @@ specifications, command tables, test histories or project-status summaries.
 | `docs/verification.md` | Reproducible test procedures, evidence standards, acceptance matrices and safe execution constraints | Chronological test results or evergreen status updates |
 | `docs/hardware.md` | Hardware requirements, pinout and wiring | Protocol/control behavior or project status |
 | `docs/upstream.md` | Third-party provenance, attribution, license obligations and contribution boundaries | Copies of upstream protocol tables or contribution progress |
-| `README.md` | User-facing overview, setup, configuration, operation and a **short** limitations summary linking to details | Detailed research, design justifications, status logs or alternate specifications |
+| `README.md` | Short user-facing overview, requirements, quick start and a **short** limitations summary linking to details | Configuration reference, developer setup, detailed research, design justifications, status logs or alternate specifications |
+| `docs/configuration.md` | User configuration reference: building blocks, pins, `olas:` options, entity names, learning steps, several fans, updating | Entity semantics and state model (architecture), wiring (hardware) |
+| `docs/development.md` | Developer toolchain, check commands, private hardware profiles and the RF diagnostic CLI | Which checks a change requires (`AGENTS.md`), test procedures (verification) |
 | `.github/labels.json` | Machine-readable label definitions (synced to GitHub) | Workflow explanations; `docs/issue-labels.md` owns usage guidance |
 | `CONTRIBUTING.md` | Short human-facing contribution steps, PR title convention and release procedure | Evidence and ownership rules (link here instead) |
 | `SECURITY.md` | Private vulnerability reporting and what never to post publicly | Protocol details |
