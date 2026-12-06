@@ -147,10 +147,10 @@ an actual over-air RF measurement.
 - **Rapid presses on the original remote:** when two different keys are
   pressed in quick succession, the fan carries out only the first. Observed by
   the owner in both directions (fan ON → OFF left the fan ON; light OFF → ON
-  left the light off, 2026-12-06), not counted on video. The gateway decoded
-  only the first press in these tests, so a gateway-only RX/dedup defect does
-  not explain the outcome. In same-key double presses the remote's sequence
-  still advanced past presses that no receiver delivered. Whether the remote
+  left the light off, 2026-12-06), not counted on video. Only the remote and
+  the fan take part, so the gateway cannot cause it. In same-key double
+  presses the remote's sequence still advanced past presses that the gateway
+  did not receive. Whether the remote
   sends the second burst at all, cuts it short, or starts it without the
   silence a receiver needs is unknown without an independent raw RF capture.
   This is device behavior, not a new opcode or frame rule

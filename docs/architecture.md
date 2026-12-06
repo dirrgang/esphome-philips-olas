@@ -267,10 +267,13 @@ Consequences that host tests cannot settle:
   not an explanation of the fan's own behavior there.
 
 When two keys are pressed rapidly on the original remote, the fan itself carries
-out only the first, and the gateway also decodes only the first
-([protocol](protocol.md#device-behavior-and-open-protocol-questions)). Gateway
-deduplication does not explain this, and in these tests Home Assistant's state
-followed what the fan did. Controller-side receive improvements are tracked in
+out only the first
+([protocol](protocol.md#device-behavior-and-open-protocol-questions)). Only the
+remote and the fan take part, so gateway deduplication cannot cause it. Whether
+the gateway decodes both presses in that case is open: in the failing test the
+remote was at its usual place and the gateway received neither press. Two
+different keys about 1 s apart were both received in another test, whose
+physical effect was not recorded. Controller-side receive improvements are tracked in
 [#6](https://github.com/dirrgang/esphome-philips-olas/issues/6)
 and [#7](https://github.com/dirrgang/esphome-philips-olas/issues/7).
 A two-bit sequence counter is not authentication or delivery feedback.
