@@ -16,9 +16,10 @@ address or check value.
    `PR title` check enforces the format. A change that renames Home Assistant entities or
    requires users to edit their configuration is breaking.
 5. Releases are cut by merging the release-please PR, which bumps `version.txt` and writes
-   `CHANGELOG.md`; do not edit either by hand. To correct a merged entry, add a
-   `BEGIN_COMMIT_OVERRIDE` … `END_COMMIT_OVERRIDE` block with the corrected message to the
-   merged pull request's description before the release.
+   `CHANGELOG.md`; do not edit either by hand. Merge it once `main` has run on a gateway
+   without problems. To correct a merged entry, add a `BEGIN_COMMIT_OVERRIDE` …
+   `END_COMMIT_OVERRIDE` block with the corrected message to the merged pull request's
+   description before the release.
 
 Evidence rules, where each kind of fact is documented, and hardware safety are in
 [AGENTS.md](AGENTS.md). In short: a passing build is not a radio test, and a Home Assistant

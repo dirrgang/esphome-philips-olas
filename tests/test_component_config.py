@@ -179,6 +179,8 @@ class DeviceBuilderExampleTests(EsphomeConfigCase):
         output = self.validate(device_builder_example())
         for expected in ["id: rf_rx", "id: olas_tx", "reboot_timeout: 0s", "Learn RF (60 s)"]:
             self.assertIn(expected, output)
+        # Copied by users: OTA must stay encrypted with the API key.
+        self.assertRegex(output, r"ota:\n  - platform: esphome\n    encryption:")
 
     def test_other_board_and_wiring(self):
         # Configuration only: another ESP32 with different pins validates. Physically
