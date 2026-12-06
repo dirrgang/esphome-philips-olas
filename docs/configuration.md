@@ -25,6 +25,12 @@ complete configuration with all parts. The component needs ESPHome 2026.10.1 or 
 [changelog](https://github.com/dirrgang/esphome-philips-olas/releases) first: a breaking
 change may rename entities or require configuration edits.
 
+**Following the latest release:** use `stable` as `<ref>`. The release workflow moves
+the `stable` branch to each new release, so every install builds the latest one. Add
+`refresh: 0s` to the external component source and to the package, otherwise ESPHome
+reuses its copy for up to a day. Before version 1.0, a minor release may contain breaking
+changes, which then arrive without a configuration edit; pin a tag if that matters.
+
 ### Pins
 
 The radio package defines its pins as substitutions. The defaults are the tested wiring
