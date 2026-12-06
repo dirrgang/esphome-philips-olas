@@ -1,0 +1,43 @@
+# CC1101 radio for the olas component: SPI, the 434 MHz ASK/OOK transceiver and its
+# receiver/transmitter with the ids the `olas:` block refers to (rf_rx, olas_tx).
+# Board-independent: set the pin substitutions in your configuration if your wiring
+# differs. The defaults are the tested ESP32-S2 Mini wiring of docs/hardware.md.
+
+substitutions:
+  olas_spi_clk_pin: GPIO7
+  olas_spi_mosi_pin: GPIO11
+  olas_spi_miso_pin: GPIO9
+  olas_cc1101_cs_pin: GPIO12
+  # CC1101 GDO0: transmit data from the ESP. GDO2: received data to the ESP.
+  olas_tx_pin: GPIO5
+  olas_rx_pin: GPIO3
+
+spi:
+  clk_pin: ${olas_spi_clk_pin}
+  mosi_pin: ${olas_spi_mosi_pin}
+  miso_pin: ${olas_spi_miso_pin}
+
+cc1101:
+  cs_pin: ${olas_cc1101_cs_pin}
+  frequency: 434MHz
+  modulation_type: ASK/OOK
+
+remote_transmitter:
+  id: olas_tx
+  pin: ${olas_tx_pin}
+  carrier_duty_percent: 100%
+  non_blocking: true
+  # The CC1101 is half-duplex: transmit mode for the burst, then back to receive.
+  on_transmit:
+    then:
+      - cc1101.begin_tx
+  on_complete:
+    then:
+      - cc1101.begin_rx
+
+remote_receiver:
+  id: rf_rx
+  pin: ${olas_rx_pin}
+  # Part of the protocol handling: the idle gap ends a batch of received frames.
+  filter: 50us
+  idle: 10ms

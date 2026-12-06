@@ -1,0 +1,47 @@
+name: Fan or hardware report
+description: Tell us whether your Olas fan works with the gateway, or what does not.
+title: "Report: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for testing! **Do not post your fan's address, check value, raw RF
+        captures, Wi-Fi or API secrets.** Learned values stay in your own secrets.yaml.
+  - type: input
+    id: fan
+    attributes:
+      label: Fan model
+      description: Model name or number from the fan or its box, and the remote type.
+    validations:
+      required: true
+  - type: input
+    id: hardware
+    attributes:
+      label: Board and radio
+      description: For example "ESP32-S2 Mini + CC1101, default pins".
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Release tag of this repository and ESPHome version.
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works physically?
+      description: Tick only what you saw the fan actually do.
+      options:
+        - label: Learning showed a stable id and xor_candidate
+        - label: Fan speeds and off from Home Assistant
+        - label: Light on/off from Home Assistant
+        - label: White presets from Home Assistant
+        - label: Direction, sleep or timers from Home Assistant
+        - label: Home Assistant follows the original remote
+  - type: textarea
+    id: details
+    attributes:
+      label: What does not work, or anything else
+      description: Observed behavior and relevant log lines with addresses removed.

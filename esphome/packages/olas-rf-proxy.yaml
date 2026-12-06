@@ -1,4 +1,5 @@
-# Existing native RF proxies, included only when RF control is enabled.
+# Optional generic RF proxy: exposes raw 434 MHz receive and transmit to Home Assistant.
+# Use one coordinated transmit owner; see docs/architecture.md (shared-transmitter limits).
 radio_frequency:
   - platform: ir_rf_proxy
     name: "RF Gateway Transmitter"

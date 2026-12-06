@@ -1,0 +1,11 @@
+# Recommended device behavior for an Olas gateway. Optional; see docs/architecture.md.
+
+api:
+  # Keep following the remotes while Home Assistant is away: a reboot would lose the
+  # sequence and reset the fan estimates.
+  reboot_timeout: 0s
+
+# Fan, light and white preset are restored at boot. A shorter interval keeps a recent
+# change across a power loss; only changed values are written.
+preferences:
+  flash_write_interval: 10s

@@ -1,7 +1,10 @@
-# ESPHome 2026.10.1 gateway for several Olas fans on one CC1101 (ADR 0001).
+# Reference gateway: ESP32-S2 Mini (LOLIN S2 Mini) with a CC1101, the tested hardware.
 # Include from a private profile. The profile resolves all !secret values and defines the
 # `olas:` block with its fans. Compare with the installed configuration before flashing,
 # and preserve Wi-Fi, API and OTA access.
+#
+# Other boards: do not override this file. Build your own configuration from the
+# reusable packages instead (README, "Install with the ESPHome Device Builder").
 
 substitutions:
   # Local path relative to the profile, or github://dirrgang/esphome-philips-olas@<ref>.
@@ -10,6 +13,8 @@ substitutions:
   olas_friendly_name: Olas RF Gateway
 
 packages:
+  radio: !include packages/olas-cc1101.yaml
+  recommended: !include packages/olas-recommended.yaml
   rf_proxy: !include packages/olas-rf-proxy.yaml
 
 external_components:
@@ -19,8 +24,6 @@ external_components:
 esphome:
   name: ${olas_node_name}
   friendly_name: ${olas_friendly_name}
-  # The component uses remote_base and entity APIs of this release.
-  min_version: 2026.10.1
 
 esp32:
   variant: esp32s2
@@ -30,15 +33,7 @@ esp32:
 logger:
   level: INFO
 
-# Fan, light and white preset are restored at boot. A shorter interval keeps a recent
-# change across a power loss; only changed values are written.
-preferences:
-  flash_write_interval: 10s
-
 api:
-  # Keep following the remotes while Home Assistant is away: a reboot would lose the
-  # sequence and reset the fan estimates.
-  reboot_timeout: 0s
   encryption:
     key: ${olas_api_encryption_key}
 
@@ -52,31 +47,3 @@ wifi:
   ap:
     ssid: ${olas_node_name} Fallback
     password: ${olas_fallback_ap_password}
-
-spi:
-  clk_pin: GPIO7
-  mosi_pin: GPIO11
-  miso_pin: GPIO9
-
-cc1101:
-  cs_pin: GPIO12
-  frequency: 434MHz
-  modulation_type: ASK/OOK
-
-remote_transmitter:
-  id: olas_tx
-  pin: GPIO5
-  carrier_duty_percent: 100%
-  non_blocking: true
-  on_transmit:
-    then:
-      - cc1101.begin_tx
-  on_complete:
-    then:
-      - cc1101.begin_rx
-
-remote_receiver:
-  id: rf_rx
-  pin: GPIO3
-  filter: 50us
-  idle: 10ms

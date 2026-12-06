@@ -24,12 +24,13 @@ class ProfileTests(unittest.TestCase):
         self.root = Path(self.temporary.name)
         for name in ["esphome/examples/local-gateway.yaml.example",
                      "esphome/examples/targets.toml.example", "esphome/secrets.yaml.example",
-                     "esphome/olas-multi-gateway.yaml", "esphome/packages/olas-rf-proxy.yaml"]:
+                     "esphome/olas-multi-gateway.yaml"]:
             target = self.root/name
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT/name, target)
         shutil.copytree(ROOT/"components", self.root/"components",
                         ignore=shutil.ignore_patterns("__pycache__"))
+        shutil.copytree(ROOT/"esphome/packages", self.root/"esphome/packages")
         self.root_patch = patch.object(runner, "ROOT", self.root)
         self.root_patch.start()
         self.addCleanup(self.root_patch.stop)

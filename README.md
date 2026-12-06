@@ -5,35 +5,105 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Tested with ESPHome 2026.10.1](https://img.shields.io/badge/tested%20with%20ESPHome-2026.10.1-informational)](#hardware)
 
-Independent ESPHome gateway for Philips Olas ceiling fans, using an ESP32-S2
-Mini and CC1101 at 434 MHz ASK/OOK. Not an official Philips/Signify product.
-One gateway controls one or more fans. Each fan gets a six-speed Home Assistant
-fan, independent light ON/OFF, three discrete white presets (warm, neutral,
-daylight), original-remote reception and passive RF learning.
+ESPHome external component for Philips Olas ceiling fans with an RF remote. One
+ESP32 with a CC1101 433 MHz module controls one or more fans from Home Assistant
+and follows the original remotes. Not an official Philips/Signify product.
 
-**Controls:** per fan, buttons toggle the direction, request sleep and request
-1 h / 3 h / 6 h timers. An event entity per fan reports `*_requested` (local
-send request) and `*_received` (decoded remote command). Buttons have no
-persistent active-mode/timer state. Sleep physically starts a stopped fan in
-the tested setup; the HA ON indication is an estimate, not feedback. Entity
-names are German by default (`Licht`, `Drehrichtung wechseln`, …); set
-`language: en` for English names.
-
-**Known limits:** brightness and continuous Kelvin controls are not
-implemented. Fan/light values represent commanded or overheard state, **not
-physical telemetry**; reboot or lost RF can make them stale. Several fans on
-one gateway need to be within its radio range. Device commands and
-open questions belong to [protocol](docs/protocol.md), while HA state,
-events and RF-proxy concurrency belong to
-[architecture](docs/architecture.md). Dated hardware evidence and unresolved
-work remain in [GitHub Issues](https://github.com/dirrgang/esphome-philips-olas/issues).
+Each fan gets a six-speed fan entity, light ON/OFF, a select for the three white
+presets (warm, neutral, daylight), buttons for direction, sleep and 1 h / 3 h / 6 h
+timers, and an event entity that reports `*_requested` (sent from Home Assistant)
+and `*_received` (decoded from a remote). Passive RF learning finds the address of
+your remote. Entity names are English by default; `language: de` gives German names.
 
 ## Hardware
 
-- ESP32-S2 Mini, using ESP-IDF.
-- CC1101 433 MHz module with suitable antenna, powered at **3.3 V**.
-- Wiring: [docs/hardware.md](docs/hardware.md).
-- Tested ESPHome release: **2026.10.1**.
+| | Tested | Should work, untested |
+|---|---|---|
+| Board | ESP32-S2 Mini (LOLIN S2 Mini), ESP-IDF | other ESP32 boards with free SPI and two GPIOs |
+| Radio | CC1101 433 MHz module, 3.3 V, with antenna | — |
+| ESPHome | 2026.10.1 | newer releases, until an API change breaks the build |
+| Fans | two Philips Olas units with their original remotes | other Olas units; learn each remote |
+
+Wiring and safety notes: [docs/hardware.md](docs/hardware.md). Power the CC1101 from
+**3.3 V only** and fit the antenna before transmitting. Transmission on 433 MHz is
+subject to your local radio regulations.
+
+## Install with the ESPHome Device Builder
+
+1. Create or adopt your ESP32 in the ESPHome Device Builder of Home Assistant.
+2. Add the three blocks marked `OLAS` from
+   [esphome/examples/device-builder.yaml](esphome/examples/device-builder.yaml) to its
+   configuration: the external component, the radio package and an `olas:` block with
+   an empty `devices: []` list. Replace `<ref>` with a
+   [release tag](https://github.com/dirrgang/esphome-philips-olas/releases).
+3. If your wiring differs from [docs/hardware.md](docs/hardware.md), set the pin
+   substitutions shown in the example.
+4. Install. The gateway now only learns; it creates no fan entities yet.
+
+```yaml
+external_components:
+  - source: github://dirrgang/esphome-philips-olas@<ref>
+    components: [olas]
+
+packages:
+  olas:
+    url: https://github.com/dirrgang/esphome-philips-olas
+    ref: <ref>
+    files:
+      - esphome/packages/olas-cc1101.yaml      # CC1101 radio, pins as substitutions
+      - esphome/packages/olas-recommended.yaml # optional behavior defaults
+
+olas:
+  receiver_id: rf_rx
+  transmitter_id: olas_tx
+  devices: []
+```
+
+To update, change both `<ref>` values to a newer tag and install again. The optional
+package `esphome/packages/olas-rf-proxy.yaml` adds a generic RF proxy; use one
+coordinated transmit owner
+([transport limits](docs/architecture.md#shared-transmitter-limits-esphome-2026101)).
+
+## Learn a remote
+
+Press **Learn RF (60 s)** in Home Assistant, then speed 1, speed 2 and OFF on the
+original remote of **one** fan. The device log (`olas.learn`) shows candidates with
+an `id` and an `xor_candidate`. Use them when the same `id` and `xor_candidate`
+appear across different commands and sequence values. Learning is passive, ends
+automatically (or with **Stop RF learning**) and saves nothing.
+
+Store the values in your `secrets.yaml` and add the fan:
+
+```yaml
+olas:
+  receiver_id: rf_rx
+  transmitter_id: olas_tx
+  devices:
+    - id: living_room
+      name: Living Room Fan
+      address: !secret olas_living_room_address
+      check_xor: !secret olas_living_room_check_xor
+```
+
+Repeat for each further fan; all fans must be within the gateway's radio range,
+otherwise use a [second gateway](docs/decisions/0001-esphome-owned-multi-device-olas.md).
+The check value of two tested units matched the XOR of their three address bytes.
+That is **not** a proven rule for every unit, so always learn it
+([details](docs/protocol.md#check-byte-and-per-device-xor-constant)). Entity names
+derive from the fan name; an entity block such as `light: {name: …}` overrides one.
+
+Please report whether your fan works, without posting its address, in
+[GitHub Issues](https://github.com/dirrgang/esphome-philips-olas/issues).
+
+## Known limits
+
+Olas fans send no feedback. Fan, light and preset states are what was last sent or
+heard from a remote, **not measurements**; remote use out of the gateway's range, a
+timer expiring or a power loss can leave them stale. Brightness and continuous
+color-temperature controls are not implemented. Direction, sleep and timers have no
+state, only events. Details: [architecture](docs/architecture.md#state-estimates-and-home-assistant-actions),
+[protocol](docs/protocol.md) and open work in
+[GitHub Issues](https://github.com/dirrgang/esphome-philips-olas/issues).
 
 ## Development
 
@@ -52,8 +122,10 @@ private profiles or firmware images, file checks and a [zizmor](https://docs.ziz
 audit of the GitHub workflows.
 Host tests need Bash/C++17 (Git Bash and pinned Zig on Windows).
 [ESPHome firmware CI](.github/workflows/esphome.yml) checks a synthetic
-configuration, rejects a broken include and compiles for ESP32-S2; it does
-**not** flash hardware or prove RF behavior. See
+configuration of the reference gateway, rejects a broken include and compiles for
+ESP32-S2; it does **not** flash hardware or prove RF behavior.
+`mise run test-component` also validates the Device Builder example against this
+checkout, including another ESP32 with different pins (configuration only). See
 [verification](docs/verification.md) for reproducible tests and evidence limits.
 
 ## Generic RF proxy diagnostic (experimental)
@@ -77,9 +149,11 @@ prove no RF emission and must not be blindly retried. The proxy is not a
 stock HA generic RF receiver. See
 [transport limits](docs/architecture.md#shared-transmitter-limits-esphome-2026101).
 
-## Private hardware workspace
+## Private hardware workspace (development)
 
-Create one private profile per gateway from the generic template:
+For working on this repository with real hardware, create one private profile per
+gateway from the generic template. It builds the reference gateway
+`esphome/olas-multi-gateway.yaml` (ESP32-S2 Mini + CC1101) from this checkout:
 
 ```sh
 mise run init-local -- --profile site-a
@@ -148,65 +222,9 @@ a synthetic two-fan fixture using the same shared gateway. **Never install that
 fixture.** `mise run test-profiles` verifies credential isolation and target
 selection without hardware. The fallback AP has no web configuration interface.
 
-## Discover a remote
-
-Press the learning button (**Learn RF (60 s)** / **RF lernen (60 s)**) in HA, then
-speed 1, speed 2 and OFF on the intended original remote. Check `olas.learn` for
-one stable device ID and check-XOR candidate across different commands and
-sequence values. Learning is passive, ends automatically (or by the stop button),
-works with an empty fan list and does not save a pairing.
-
-Two independent physical units had different IDs/check constants, each
-matching XOR of its three ID bytes. This is a useful derivation, **not**
-a proven universal rule. Verify the candidate with multiple captures;
-retain an explicit check-XOR override. See
-[protocol/check derivation](docs/protocol.md#check-byte-and-per-device-xor-constant).
-RF timing alone is not authentication.
-
-Save the verified ID/check in the profile's **private** `secrets.yaml` and add
-the fan to its `olas:` block:
-
-```yaml
-olas:
-  receiver_id: rf_rx
-  transmitter_id: olas_tx
-  language: en # or de, the default; changing it later creates new HA entities
-  devices:
-    - id: fan_a
-      name: Philips Olas
-      address: !secret olas_a_address
-      check_xor: !secret olas_a_check_xor
-    - id: fan_b
-      name: Philips Olas 2
-      address: !secret olas_b_address
-      check_xor: !secret olas_b_check_xor
-```
-
-Entity names derive from the fan name; an entity block (for example
-`light: {name: …}`) overrides a single one. Validate, compile and install the
-profile, then perform the
-[physical smoke tests](docs/verification.md#physical-regression-matrix).
-Each further fan requires its own capture and verification. Radio coverage is
-not guaranteed; a further gateway is the
-[documented fallback](docs/decisions/0001-esphome-owned-multi-device-olas.md).
-
-## Use without a checkout
-
-A profile can also take the gateway and component from GitHub instead of local
-files. Pin a release tag or commit rather than a moving branch:
-
-```yaml
-packages:
-  gateway: github://dirrgang/esphome-philips-olas/esphome/olas-multi-gateway.yaml@<ref>
-
-substitutions:
-  olas_components_source: github://dirrgang/esphome-philips-olas@<ref>
-  # node names and !secret credentials as in the local template
-```
-
-The `olas:` block stays the same. This is also how the ESPHome Device Builder in
-Home Assistant can build and update the gateway: its configuration directory holds
-the profile YAML and its `secrets.yaml`, and changing `<ref>` selects the update.
+A Device Builder configuration can use the reference gateway from GitHub instead
+of a checkout: include `github://dirrgang/esphome-philips-olas/esphome/olas-multi-gateway.yaml@<ref>`
+as a package and set `olas_components_source: github://dirrgang/esphome-philips-olas@<ref>`.
 
 ## Documentation
 

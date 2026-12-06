@@ -14,8 +14,8 @@ substitutions:
 olas:
   receiver_id: rf_rx
   transmitter_id: olas_tx
-  # Default entity names: en or de (the component default). Changing the language of
-  # an installed gateway creates new Home Assistant entities.
+  # Default entity names: en (default) or de. Changing the language of an installed
+  # gateway creates new Home Assistant entities.
   language: en
   # A new profile only learns: no fan entities and no Olas transmissions. Learn each
   # remote first (docs/verification.md), store its values in secrets.yaml, then add
