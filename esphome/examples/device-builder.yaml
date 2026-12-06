@@ -3,8 +3,7 @@
 # Start from the configuration the Device Builder created for your board (esphome,
 # esp32, logger, api, ota, wifi) and add the three blocks marked OLAS below.
 # Replace <ref> with a release tag of this repository, for example v0.1.0, and
-# change it to update; or use `stable` to follow the latest release
-# (docs/configuration.md). A board other than the tested ESP32-S2 Mini should work
+# change it to update. A board other than the tested ESP32-S2 Mini should work
 # when it has a CC1101 on SPI, but is physically untested.
 
 esphome:

@@ -25,17 +25,12 @@ complete configuration with all parts. The component needs ESPHome 2026.10.1 or 
 [changelog](https://github.com/dirrgang/esphome-philips-olas/releases) first: a breaking
 change may rename entities or require configuration edits.
 
-**Following the latest release:** use `stable` as `<ref>`. The release workflow moves
-the `stable` branch to each new release, so every install builds the latest one. Add
-`refresh: 0s` to the external component source and to the package, otherwise ESPHome
-reuses its copy for up to a day. Before version 1.0, a minor release may contain breaking
-changes, which then arrive without a configuration edit; pin a tag if that matters.
-
-**Development channel:** use `main` as `<ref>`, also with `refresh: 0s`, to build every
-merged change before it is released. Changes on `main` have passed CI but may not have
-run on a fan yet; a release follows once they have run on a gateway without problems.
-Use it to test a fix or to help with the next release; to go back, set `<ref>` to the
-last release tag and install again.
+**Development channel:** use `main` as `<ref>` to build every merged change before it
+is released. Add `refresh: 0s` to the external component source and to the package,
+otherwise ESPHome reuses its copy for up to a day. Changes on `main` have passed CI but
+may not have run on a fan yet, and a breaking change arrives without a configuration
+edit; a release follows once they have run on a gateway without problems. To go back,
+set `<ref>` to the last release tag and install again.
 
 ### Pins
 

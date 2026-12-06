@@ -31,9 +31,8 @@ Transmitting on 433 MHz is subject to your local radio regulations.
 ## Quick start
 
 In the ESPHome Device Builder of Home Assistant, add these blocks to your device's
-configuration and replace `<ref>` with a
-[release tag](https://github.com/dirrgang/esphome-philips-olas/releases), or with `stable`
-to [follow the latest release](docs/configuration.md#building-blocks):
+configuration and replace `<ref>` with the latest
+[release tag](https://github.com/dirrgang/esphome-philips-olas/releases):
 
 ```yaml
 external_components:
