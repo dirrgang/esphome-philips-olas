@@ -21,16 +21,23 @@ REMOTE_PACKAGES = """packages:
       - esphome/packages/olas-cc1101.yaml
       - esphome/packages/olas-recommended.yaml
 """
-SECRETS = (
-    "wifi_ssid: synthetic-network\nwifi_password: synthetic-password\n"
-    "olas_gateway_api_key: AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=\n"
-)
+# The example's !secret references, replaced by inline synthetic values. Secret
+# resolution itself is covered by test_profiles.py.
+INLINE_VALUES = {
+    "!secret wifi_ssid": "synthetic-network",
+    "!secret wifi_password": "synthetic-network-pass",
+    "!secret olas_gateway_api_key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+}
 
 
 def device_builder_example():
     """The published example with its GitHub sources replaced by this checkout."""
     text = (ROOT / "esphome/examples/device-builder.yaml").read_text()
     assert text.count(REMOTE_COMPONENT) == 1 and text.count(REMOTE_PACKAGES) == 1
+    for reference, value in INLINE_VALUES.items():
+        assert text.count(reference) == 1, reference
+        text = text.replace(reference, value)
+    assert "!secret" not in text.split("devices: []")[0]
     packages = ROOT / "esphome/packages"
     return text.replace(REMOTE_COMPONENT, str(ROOT / "components")).replace(
         REMOTE_PACKAGES,
@@ -57,7 +64,6 @@ class EsphomeConfigCase(unittest.TestCase):
         with tempfile.TemporaryDirectory(prefix="olas-config-") as tmp:
             path = Path(tmp) / "test.yaml"
             path.write_text(content)
-            (Path(tmp) / "secrets.yaml").write_text(SECRETS)
             result = subprocess.run(
                 ["esphome", "config", str(path)],
                 capture_output=True,
