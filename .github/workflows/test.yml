@@ -22,7 +22,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install pinned mise tools
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - name: C++17 host tests
         run: mise run test
 
@@ -35,7 +35,7 @@ jobs:
           persist-credentials: false
       # Only the pinned Python is needed; skip ESPHome and Zig on Windows.
       - name: Install pinned Python
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
         with:
           install_args: python
       - name: Synthetic RF diagnostic tests on native Windows Python
@@ -51,7 +51,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install pinned mise tools (incl. ESPHome)
-        uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
       - name: Profile isolation and target selection
         run: mise run test-profiles
       - name: Olas component schema
